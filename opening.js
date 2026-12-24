@@ -105,5 +105,5 @@ export function makeOpening({ $, craft, me, keys, hint, held }) {
   }
   // everything you hear passes through one master volume
   function mute(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 1, ac.currentTime, .03); }
-  return { mute, startOpening, endOpening, openingStep, noise, tone, sound, S };
+  return { mute, bus: () => bus, startOpening, endOpening, openingStep, noise, tone, sound, S };
 }

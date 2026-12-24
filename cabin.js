@@ -1,10 +1,12 @@
 // Inside of the crashed ship: cabin, door, handle and the player's arm.
 // ship.js calls cabin/door/grip/arm once each and moves the results; opening.js drives the finer motion through `rig`.
+import { piece, flying, uScan, uScanK, SCAN } from './hull.js';
 import { T, U, mat, height, rnd, K, uOpen, uAlarm, skin, Geo, mixp, plate, sandMesh, AT } from './shipkit.js';
 
 /* ---------- surfaces of the inside ---------- */
-const DOOR = 12, HOLO = 13, STEEL = 14;                     // extra surface kinds on top of the shared ones
+const DOOR = 12, HOLO = 13, STEEL = 14, TANK = 15;                     // extra surface kinds on top of the shared ones
 const uFlash = { value: new T.Vector4(0, 0, 0, 0) };        // spark light: world position, strength
+const uNav = { value: 0 }, uLife = { value: 0 }, uLit = { value: 0 };   // repaired systems, and how lively the cabin is (0..1)
 const uCalm = { value: 0 };                                 // 1 = reduced motion: nothing strobes or flickers
 const uPaint = { value: null };                             // stencils and wear on the door (red = orange paint, green = dark paint, blue = scuffs)
 
@@ -29,7 +31,7 @@ function paint() {
 }
 
 const inner = mat(/* glsl */`
-uniform float uOpen, uAlarm, uCalm; uniform vec3 uAt; uniform vec4 uFlash; uniform sampler2D uPaint;
+uniform float uOpen, uAlarm, uCalm, uNav, uLife, uLit, uScanK; uniform vec4 uScan; uniform vec3 uAt; uniform vec4 uFlash; uniform sampler2D uPaint;
 float line2(float d){ float f=fwidth(d)+1e-5; return 1.-smoothstep(f*.5*uPx,f*1.6*uPx,abs(d)); }
 float tapS(vec3 w){ vec3 c=(uM0*vec4(w,1.)).xyz; return all(lessThan(abs(c-.5),vec3(.49)))?tap(uS0,c,.00012):1.; }
 void main(){
@@ -42,7 +44,7 @@ void main(){
       c=mix(c,vec3(.95,.42,.17),smoothstep(.4,.6,p.r)*old); c=mix(c,vec3(.24,.19,.31),smoothstep(.4,.6,p.g)*old); c=mix(c,vec3(.40,.35,.46),p.b*.85);
       c=mix(c,vec3(.52,.42,.47),smoothstep(1.05,.45,r.y+nz*.5)*.65); c=mix(c,vec3(.33,.25,.33),smoothstep(.62,.75,n3(vec3(r.x*1.1-r.y*.7,r.y*.5,3.))+smoothstep(1.9,2.7,r.y-r.x*.35)*.22)*.6); } spec=.5; }
   else if(k==1.){ c=mix(vec3(.235,.20,.30),vec3(.31,.265,.385),step(.6,nz)*.5); c=mix(c,vec3(.52,.46,.60),u*.75); spec=.35; }
-  else if(k==2.){ glow=1.; float f=mix(step(.30,n2(vec2(uTime*8.,floor(vId))))*.7+.3,1.,uCalm); c=u<.5?gl*(uAlarm>.5?.40+.75*pulse:1.):u<1.5?vec3(1.,.72,.25):u<2.5?vec3(.35,1.,.98)*f:vec3(1.,.86,.62)*uOpen+gl*(1.-uOpen)*(uAlarm>.5?.35+.65*pulse:.8); c+=.12; }
+  else if(k==2.){ glow=1.; float f=mix(step(.30,n2(vec2(uTime*8.,floor(vId))))*.7+.3,1.,uCalm); if(u>3.5){ float on=u<4.5?uLife:uNav; c=mix(vec3(1.,.20,.16)*(.45+.55*pulse),vec3(.45,1.,.72),step(.5,on)); } else c=u<.5?gl*(uAlarm>.5?.40+.75*pulse:1.):u<1.5?vec3(1.,.72,.25):u<2.5?vec3(.35,1.,.98)*f:vec3(1.,.86,.62)*uOpen+gl*(1.-uOpen)*(uAlarm>.5?.35+.65*pulse:.8); c+=.12; }
   else if(k==3.){                                                         // window: scoured glass, sand banked against the outside
     glow=1.; vec2 q=r.xy; float sand=1.79+.07*sin(q.x*4.+1.)+.035*sin(q.x*11.)-.10*uOpen; c=mix(vec3(.62,.42,.72),vec3(.98,.64,.60),smoothstep(2.25,1.75,q.y)); c=mix(c,vec3(.80,.36,.44),step(q.y,sand)); c=mix(c,vec3(.42,.17,.30),step(q.y,sand-.05)); c*=.62;
     c=mix(c,c*1.35+.06,step(.62,fract((q.x+q.y*.7)*1.7))*.55); c=mix(c,vec3(.95,.72,.72)*.75,pen(q.x*.9+q.y*4.+nz,.16,16.)*.25);
@@ -57,9 +59,12 @@ void main(){
   else if(k==9.){ c=mix(vec3(.94,.42,.14),vec3(.74,.27,.14),smoothstep(.50,.56,n3(r*vec3(34.,7.,7.)))*.8); ink=ln(r.x*7.,.035)*.45; }
   else if(k==10.){ glow=1.; vec2 g=vec2(u,v); float b=step(fract(g.y*7.),.5)*step(g.x,.25+.65*h1(vec2(floor(g.y*7.),floor(uTime*1.5*(1.-uCalm))))); c=mix(vec3(.07,.07,.16),gl*.9,b*step(.06,g.x)); if(uCalm<.5&&n2(vec2(uTime*9.,3.))>.72) c*=.4; }
   else if(k==13.){                                                        // hologram: only its lines are drawn, the rest is air
-    glow=1.; id=-1.; float t=uTime*(1.-uCalm), bad=step(.80,n2(vec2(t*6.,1.))); float y=vW.y*90.+t*2.; if(fract(y)>.62||(bad>.5&&h1(vec2(floor(vW.y*38.),floor(t*14.)))>.45)) discard; float a=0.;
+    glow=1.; id=-1.; float t=uTime*(1.-uCalm), bad=step(.80,n2(vec2(t*6.,1.)))*(1.-uNav); float y=vW.y*90.+t*2.; if(fract(y)>.62||(bad>.5&&h1(vec2(floor(vW.y*38.),floor(t*14.)))>.45)) discard; float a=0.;
     if(u>2.5){ a=max(ln(u*8.,.12),ln(v*6.,.12))+step(.74,n3(r*13.)); } else if(u>1.5) a=1.; else { vec2 g=vec2(u,v); a=max(step(.965,g.x)+step(g.x,.035),step(.965,g.y)+step(g.y,.035)); a=max(a,step(abs(g.y-.5-.22*sin(g.x*19.+t*3.)*sin(g.x*5.)),.022)); a=max(a,step(fract(g.y*9.),.5)*step(.72,g.x)*step(g.x,.74+.2*h1(vec2(floor(g.y*9.),2.)))*step(.08,g.y)*step(g.y,.92)); }
-    if(a<.4) discard; c=mix(vec3(.30,.95,1.),vec3(1.,.36,.22),uAlarm*step(.55,n3(r*3.+1.)))*(.85+.3*fract(y)); }
+    if(a<.4) discard; c=mix(vec3(.30,.95,1.),vec3(1.,.36,.22),max(uAlarm,.7*(1.-uNav))*step(.55,n3(r*3.+1.)))*(.85+.3*fract(y)); }
+  else if(k==15.){                                                        // life support tank: dry and scummy, or full of bubbling coolant. v runs 0..1 up it
+    float lv=mix(.10,.93,uLife)+.012*sin(r.x*30.+uTime*2.); vec2 bq=vec2((r.x+r.z)*22.,v*14.-uTime*1.6); vec2 bf=fract(bq)-.5; float bub=step(length(bf),.10+.22*h1(floor(bq)))*step(.62,h1(floor(bq)+4.)); glow=step(v,lv)*step(.2,uLife);
+    c=v<lv?mix(mix(vec3(.16,.22,.26),vec3(.12,.80,.84),uLife),vec3(.85,1.,1.),bub*uLife):mix(vec3(.17,.14,.24),vec3(.30,.27,.40),step(.55,nz)); if(abs(v-lv)<.012) c=vec3(.75,1.,1.)*mix(.4,1.,uLife); float cr=ln(v*2.2+n2(vec2(r.x*16.,v*5.))*1.3,.03)*(1.-uLife); c=mix(c,vec3(.85,.80,.92),cr); ink=0.; }
   else if(k==14.){ c=vec3(.62,.58,.68); c=mix(c,vec3(.86,.83,.88),step(.5,fract(r.y*1.7+r.x*2.3+nz*.4))*.5); c=mix(c,vec3(.36,.30,.40),smoothstep(.62,.66,nf)*.6); spec=1.; }
 
   // light inside: dim fill, a turning red beacon, then daylight thrown through the gap onto floor and walls
@@ -71,17 +76,20 @@ void main(){
   vec3 L=normalize(vec3(.26,.62,-.80)); vec2 hp=q.xy+L.xy*((-1.88-q.z)/L.z); float w=1.02-2.04*uOpen, e=min(min(hp.x-w,1.0-hp.x),min(2.6-hp.y,3.36-hp.y-abs(hp.x)*1.0+.0)), beam=step(0.,e+jag*.12)*smoothstep(.04,.12,dot(n,L))*step(.01,uOpen)*step(-1.86,q.z);
   red=floor(red*5.+jag*2.5+.5)/5.; day=floor(day*5.+jag*2.5+.5)/5.; cy=floor(cy*4.+jag*2.+.5)/4.;
   vec3 a=mix(vec3(.16,.13,.27),vec3(.105,.075,.17),uAlarm)*(1.+uOpen*.5)+vec3(1.12,.70,.60)*day*1.05+mix(vec3(.16,.42,.50)*red*.62,vec3(1.10,.15,.15)*red*.92,uAlarm)+vec3(.10,.42,.46)*cy*.7*(1.-uOpen*.6);
+  a+=(vec3(.045,.08,.095)+vec3(.09,.045,.0)*max(n.y,0.))*uLit; vec3 b3=vec3(.2,1.35,1.0)-q; float b3l=length(b3); a+=vec3(.08,.40,.38)*uLife*floor(max(dot(n,b3/b3l)*.6+.4,0.)/(1.+b3l*b3l*1.1)*4.+jag*2.+.5)/4.;
   vec3 f=uFlash.xyz-vW; float fl=length(f); a+=vec3(.75,.95,1.25)*uFlash.w*floor(max(dot(n,f/fl)*.7+.3,0.)/(1.+fl*fl*1.3)*4.+.6)/4.;
   vec3 o=c*a*1.55; o=mix(o,c*vec3(1.22,1.03,.88)+vec3(.12,.07,.03),beam); o=mix(o,c*vec3(1.22,1.02,.88)+vec3(.10,.055,.03),s*smoothstep(.05,.12,l)*step(.02,uOpen)*(1.-beam));
   vec3 V=normalize(cameraPosition-vW); float hi=smoothstep(.55,.62,dot(n,normalize(V+b1/bb)))*uAlarm*red; o+=spec*vec3(1.,.35,.30)*hi*.22; hi=smoothstep(.62,.68,dot(n,normalize(V+d/dd)))*uOpen; o+=spec*vec3(.95,.62,.62)*hi*.30;
   float dk=clamp(1.-dot(a,vec3(.45,.35,.2))*1.6-beam,0.,1.);
   float h=pen((r.x+r.y*1.3+r.z*.8)*3.+nz*.5,.26,7.)*smoothstep(.40,.6,n3(r*3.7+2.)); if(k!=8.&&k!=14.) o=mix(o,INK,h*dk*.55);
   o=mix(o,INK,ink*.8); if(glow>.5) o=c;
+  ${SCAN}
   put(o,(viewMatrix*vec4(n,0.)).xyz*(glow>.5?.4:1.),vZ,id<0.?-1.:fract(id*.618)+.1,0.);
-}`, { uOpen, uAlarm, uCalm, uFlash, uPaint, uAt: skin.uniforms.uAt });
+}`, { uOpen, uAlarm, uCalm, uNav, uLife, uLit, uScan, uScanK, uFlash, uPaint, uAt: skin.uniforms.uAt });
 
 /* ---------- building helpers ---------- */
 const wear = m => { m.material = inner; return m; }, group = (...a) => { const g = new T.Group(); g.add(...a); return g; };
+const addon = f => { const G = new Geo(); f(G); const m = wear(G.mesh()); m.pieces = G.f; m.land = G.land; m.visible = false; return flying(inner, m); };
 const build = f => { const G = new Geo(); f(G); return wear(G.mesh()); };
 // f fills a loose piece, which is then turned and placed into G
 function part(G, pos, rot, f, sc = 1) { const s = new Geo(), v = new T.Vector3(), e = new T.Euler(...rot); f(s); for (let i = 0; i < s.p.length; i += 3) { v.fromArray(s.p, i).multiplyScalar(sc).applyEuler(e); G.p.push(v.x + pos[0], v.y + pos[1], v.z + pos[2]); } for (const q of s.a) G.a.push(q); for (const q of s.i) G.i.push(q); }
@@ -156,6 +164,13 @@ function cabin(G) {
   for (let i = 0; i < 9; i++) { const s = rnd(.06, .17); G.box([rnd(-2.0, .9), FL + .03, rnd(-1.2, .9)], [s, .012, s * rnd(.5, .9)], i % 3 ? K.WHITE : K.DARK, { w, ch: .5, rot: [rnd(-.16, .16), rnd(0, 3), rnd(-.16, .16)] }); }
   for (let i = 0; i < 4; i++) G.tube([[-3.3, 2.2 - i * .09, 1.40], [-1, 2.2 - i * .09, 1.40], [2.8, 2.15 - i * .09, 1.40]], .03, K.CABLE, { u: i % 3, w, seg: 6 });
 
+  // life support: a cabinet with two tanks and a planter. The tanks fill when it is repaired
+  { const x = .22, z = 1.44; G.box([x, 1.18, z + .06], [.66, .76, .10], K.WHITE, { w, ch: .5 }); D([x, 1.24, z - .035], [.58, .58, .02]); D([x, .60, z - .09], [.62, .17, .14], { ch: .3 }); D([x, 1.80, z - .08], [.62, .07, .12], { ch: .4 });
+    for (const t of [-.36, .02]) { const X = x + t, N = 12; for (let i = 0; i < N; i++) { const a = i / N * 6.2832, b = (i + 1) / N * 6.2832, p = (g, y) => [X + Math.cos(g) * .145, y, z - .13 + Math.sin(g) * .115]; G.quad(p(a, .80), p(b, .80), p(b, 1.70), p(a, 1.70), TANK, 60 + t, 0, w, [[0, 0], [0, 0], [0, 1], [0, 1]]); } for (const y of [.80, 1.25, 1.70]) G.box([X, y, z - .13], [.165, y === 1.25 ? .012 : .035, .135], y === 1.25 ? STEEL : K.WHITE, { w, ch: .5 }); }
+    G.box([x + .42, .92, z - .11], [.15, .12, .11], K.WHITE, { w, ch: .4 }); D([x + .42, 1.035, z - .11], [.12, .012, .085]); lamp([x + .42, .92, z - .225], [.07, .03, .008], 4); for (let i = 0; i < 5; i++) lamp([x - .44 + i * .09, .62, z - .235], [.028, .028, .006], 4); G.box([x + .30, .55, z - .235], [.16, .05, .006], K.SUIT, { w }); }
+  // navigation rack: a cabinet of circuit boards, burnt out
+  { const x = 2.02, z = 1.42; G.box([x, 1.0, z + .06], [.46, .58, .12], K.WHITE, { w, ch: .4 }); D([x, 1.08, z - .07], [.38, .42, .015]); for (let i = 0; i < 6; i++) G.box([x, .74 + i * .135, z - .09], [.37, .012, .03], STEEL, { w }); lamp([x - .30, 1.53, z - .075], [.06, .018, .01], 5); lamp([x + .30, 1.53, z - .075], [.06, .018, .01], 5); G.box([x, .50, z - .075], [.30, .04, .01], K.SUIT, { w }); }
+
   // --- moving things, each its own mesh ---
   const drip = (x, z, L, bend, k, f) => { const m = build(g => { const P = [[0, .02, 0], [bend * .3, -L * .35, .02], [bend, -L * .75, -.02], [bend * .7, -L, .02]]; g.tube(P, .017, K.CABLE, { u: k, w, seg: 6, n: 16 }); for (let i = 0; i < 3; i++) g.tube([P[3], [P[3][0] + (i - 1) * .03, -L - .05, .02 + (i % 2) * .02]], .004, STEEL, { w, seg: 4, n: 2 }); }); m.position.set(x, 2.74, z); live.push(t => { const a = uCalm.value ? 0 : rig.kick * Math.exp(-(t - rig.kickT) * .8); m.rotation.set(Math.sin(t * f + x) * (.05 + a * .5), 0, Math.sin(t * f * .83 + z * 3) * (.07 + a)); }); return m; };
   const spark = drip(-.92, -.95, .62, -.12, 1, 1.9), cables = [spark, drip(1.10, -1.22, .46, .10, 0, 2.2), drip(1.02, -1.10, .30, -.06, 2, 2.6), drip(-1.30, -.60, .75, .16, 0, 1.6), drip(2.05, -.9, .5, .14, 1, 2.0), drip(-2.1, .1, .9, .2, 2, 1.5)];
@@ -165,7 +180,17 @@ function cabin(G) {
     for (let i = 0; i < 32; i++) { const a = i / 32 * 6.2832, b = (i + 1) / 32 * 6.2832, q = (t, r) => [Math.cos(t) * r, Math.sin(t) * r * .28, Math.sin(t) * r]; g.quad(q(a, .33), q(b, .33), q(b, .36), q(a, .36), HOLO, 51, 2, w); g.quad(q(a, .39), q(b, .39), q(b, .40), q(a, .40), HOLO, 51, 2, w); } });
   holo.position.set(2.42, FL + 1.18, .42); live.push(t => holo.rotation.y = t * .5);
   const panel = build(g => { const Q = (x, y, z, a, s, h) => { const c = Math.cos(a) * s, d = Math.sin(a) * s; g.quad([x - c, y - h, z - d], [x + c, y - h, z + d], [x + c, y + h, z + d], [x - c, y + h, z - d], HOLO, 52, 0, w, [[0, 0], [1, 0], [1, 1], [0, 1]]); }; Q(2.36, 1.62, -.18, 1.35, .24, .16); Q(2.26, 2.0, .16, 1.75, .17, .10); });
-  G.mesh = () => { const m = wear(Geo.prototype.mesh.call(G)); m.add(...cables, holo, panel, bits.mesh); for (const o of [holo, panel, bits.mesh]) o.layers.disable(1);
+  // --- broken bits that go, and new parts that arrive ---
+  const tornNav = build(g => { part(g, [1.62, .92, 1.28], [.1, -1.0, .32], q => { slab(q, rect(-.02, -.42, .62, .42, .06), -.015, .015, K.WHITE); q.box([.3, 0, -.02], [.2, .28, .012], K.DARK, { w }); }); for (let i = 0; i < 6; i++) g.tube([[1.8 + i * .09, 1.35 - i * .05, 1.34], [1.78 + i * .10, 1.0, 1.20 - (i % 2) * .06], [1.76 + i * .11, .72 + (i % 3) * .08, 1.22], [1.74 + i * .12, .56 + (i % 3) * .10, 1.14]], .014, K.CABLE, { u: i % 3, w, seg: 5, n: 12 }); g.box([2.2, .88, 1.33], [.16, .018, .05], K.DARK, { w, rot: [.2, .1, .35] }); });
+  const tornLife = build(g => { for (let i = 0; i < 3; i++) g.tube([[-.42 + i * .1, 1.80, 1.30], [-.40 + i * .13, 1.60, 1.14], [-.34 + i * .16, 1.25 - i * .1, 1.12], [-.42 + i * .18, 1.02 - i * .1, 1.13]], .022, K.CABLE, { u: [2, 0, 1][i], w, seg: 6, n: 14 }); part(g, [.70, 1.32, 1.18], [.3, .1, -.5], q => q.box([0, 0, 0], [.14, .22, .015], K.WHITE, { w })); });
+  const fixNav = addon(g => { const x = 2.02, z = 1.42; for (let i = 0; i < 6; i++) piece(g, .3 + i * .3, () => { const y = .80 + i * .135; g.box([x, y, z - .10], [.35, .046, .035], i % 3 === 1 ? K.SUIT : i % 3 ? K.WHITE : K.DARK, { w }); for (let k = 0; k < 5; k++) g.box([x - .26 + k * .12, y, z - .138], [k % 3 ? .018 : .04, .014, .004], K.GLOW, { w, u: k === (i + 2) % 5 ? 1 : 2 }); });
+    piece(g, 2.2, () => { for (let i = 0; i < 4; i++) g.tube([[x - .30 + i * .04, .70, z - .13], [x - .42 - i * .015, .95, z - .18], [x - .40 - i * .015, 1.35, z - .16], [x - .28 + i * .05, 1.54, z - .09]], .016, K.CABLE, { u: 1 + i % 2, w, seg: 6, n: 14 }); }); piece(g, 2.6, () => { slab(g, rect(1.70, 1.60, 2.34, 1.96, .05).map(([a, b]) => [a, b]).reverse(), 1.36, 1.32, K.DARK, { bev: .01 }); g.quad([2.31, 1.63, 1.312], [1.73, 1.63, 1.312], [1.73, 1.93, 1.312], [2.31, 1.93, 1.312], K.SCREEN, 61, 0, w, [[0, 0], [1, 0], [1, 1], [0, 1]]); }); });
+  const fixLife = addon(g => { piece(g, .4, () => { for (let i = 0; i < 2; i++) g.tube([[-.14 + i * .38, 1.76, 1.30], [-.06 + i * .38, 1.92, 1.20], [.10 + i * .30, 1.93, 1.20], [.24 + i * .24, 1.76, 1.30]], .030, K.CABLE, { u: 1 + i, w, seg: 7, n: 14 }); }); piece(g, .9, () => { g.tube([[.55, .72, 1.20], [.40, .66, 1.12], [.05, .66, 1.12], [-.14, .76, 1.20]], .028, K.CABLE, { u: 2, w, seg: 7, n: 14 }); });
+    for (let i = 0; i < 5; i++) piece(g, 1.4 + i * .28, () => { const a = i * 2.5, r = .03 + i * .012, h = .20 + (i * 7 % 4) * .06, X = .64 + Math.cos(a) * r, Z = 1.33 + Math.sin(a) * r, ex = X + Math.cos(a) * .10, ez = Z + Math.sin(a) * .06; g.tube([[X, 1.03, Z], [X, 1.03 + h * .6, Z], [ex, 1.05 + h, ez]], .012, K.CABLE, { u: 0, w, seg: 5, n: 8 }); g.box([ex, 1.07 + h, ez], [.036, .042, .036], K.GLOW, { w, u: 1, ch: 1 }); for (const s of [-1, 1]) { const y = 1.03 + h * .55; g.quad([X, y, Z], [X + s * .07, y + .05, Z - .03], [X + s * .15, y + .02, Z - .02], [X + s * .07, y - .02, Z + .02], K.GLOW, 62, 4, w); } }); });
+  // the way home: an orbit, a course and a star on the hologram
+  const course = build(g => { const q = (t, r, k) => [Math.cos(t) * r, Math.sin(t) * r * k, Math.sin(t) * r], arc = (a0, a1, n, r, k, d) => { for (let i = 0; i < n; i++) { if (d && i % 2) continue; const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n; g.quad(q(a, r(i / n), k), q(b, r((i + 1) / n), k), q(b, r((i + 1) / n) + .012, k), q(a, r(i / n) + .012, k), HOLO, 53, 2, w); } }; arc(0, 6.2832, 40, () => .30, -.5); arc(0, 4.4, 34, t => .30 + .26 * t, .35, 1); const e = q(4.4, .57, .35); for (let i = 0; i < 4; i++) g.box(e, [.05, .010, .010], K.GLOW, { w, u: 1, rot: [i * .8, i * .8, i * .8] }); g.box(q(1.6, .36, .35), [.03, .012, .018], K.GLOW, { w, u: 1 }); }); course.visible = false; holo.add(course);
+  rig.torn = { nav: tornNav, life: tornLife }; rig.fix = { nav: fixNav, life: fixLife }; rig.course = course; rig.holo = holo;
+  G.mesh = () => { const m = wear(Geo.prototype.mesh.call(G)); m.add(...cables, holo, panel, bits.mesh, tornNav, tornLife, fixNav, fixLife); course.layers.disable(1); for (const o of [holo, panel, bits.mesh]) o.layers.disable(1);
     m.onBeforeRender = () => { const t = U.uTime.value; if (t === rig.time) return; const dt = Math.min(.1, Math.abs(t - rig.time)); rig.time = t; for (const f of live) f(t); sparks(spark, t, dt); bits.step(dt); }; return m; };
 }
 function slabFloor(G, x, z, off) { const p = rect(-.46, -.43, .46, .43, .05), y = FL + (off ? .10 : 0); part(G, [x, y, z], [-Math.PI / 2 + (off ? .22 : 0), 0, off ? .12 : 0], g => { slab(g, p, -.02, .018, off ? K.WHITE : K.DARK, { bev: .010, id: 3 + (x * 7 + z * 3) % 5 }); for (let i = -1; i < 2; i++) g.box([i * .26, 0, .019], [.05, .30, .006], K.DARK, { w: 1, u: 1 }); }); }
@@ -184,7 +209,7 @@ const bits = (() => {
 const tip = new T.Vector3(); let nextSpark = 1.2, flash = 0;
 function sparks(cable, t, dt) {
   tip.set(-.084, -.68, .02).applyEuler(cable.rotation).add(cable.position); nextSpark -= dt; flash *= Math.exp(-dt * 14);
-  if (nextSpark < 0) { nextSpark = Math.random() < .55 ? .09 : 1 + Math.random() * 2.2; if (!uCalm.value) { flash = .5 + Math.random() * .6; rig.onSpark?.(flash); } for (let i = 0; i < (uCalm.value ? 3 : 12); i++) { const a = Math.random() * 6.28, q = Math.random() * 1.3; bits.add(tip.x, tip.y, tip.z, Math.cos(a) * q, .6 - Math.random() * 1.6, Math.sin(a) * q, .003 + Math.random() * .003, .35 + Math.random() * .5, 2); } }
+  if (nextSpark < 0) { nextSpark = Math.random() < .55 ? .09 : 1 + Math.random() * 2.2; if (uNav.value > .5) { nextSpark = 9; return; } if (!uCalm.value) { flash = .5 + Math.random() * .6; rig.onSpark?.(flash); } for (let i = 0; i < (uCalm.value ? 3 : 12); i++) { const a = Math.random() * 6.28, q = Math.random() * 1.3; bits.add(tip.x, tip.y, tip.z, Math.cos(a) * q, .6 - Math.random() * 1.6, Math.sin(a) * q, .003 + Math.random() * .003, .35 + Math.random() * .5, 2); } }
   uFlash.value.set(tip.x, tip.y, tip.z, flash); uFlash.value.x += skin.uniforms.uAt.value.x; uFlash.value.y += skin.uniforms.uAt.value.y; uFlash.value.z += skin.uniforms.uAt.value.z;
 }
 
@@ -268,7 +293,7 @@ function arm(G) {
 
 /* ---------- controls used by opening.js ---------- */
 export const rig = {
-  time: 0, kick: 0, kickT: 0, onSpark: null, pose() { }, bolts() { },
+  uNav, uLife, uLit, time: 0, kick: 0, kickT: 0, onSpark: null, pose() { }, bolts() { },
   calm(on) { uCalm.value = on ? 1 : 0; },
   jolt(a = .25) { rig.kick = a; rig.kickT = U.uTime.value; },                                   // sets the loose cables swinging
   // dust shaken off the door and header; x0..x1 across the door, n grains

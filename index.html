@@ -1,44 +1,66 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Dune planet test world</title>
-<meta name="claude:search" content="A first-person 3D test world on an alien desert planet, drawn like an inked comic. Wake in a crashed spaceship, haul the door open, then walk pink dunes among dead high-tech ruins and a floating city under a ringed planet. Take broken machines apart for parts and inspect three animated aliens. Prototype for a sci-fi survival shooter.">
+<meta name="claude:search" content="A first-person sci-fi survival and exploration game drawn like an inked comic. Wake in an escape pod beside a crashed starship on a dune planet, fix a buggy, cross empty dunes, find old wires, lost towns and a huge dead city, build a base anywhere you like, grow food and repair the great ship to escape.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&display=swap">
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#8f78d8;color:#ffe9a0;font:600 17px/1.3 "Barlow Condensed","Arial Narrow",sans-serif}
+:root{--ink:#1f1230;--panel:#2c1f44;--soft:#51407a;--gold:#ffd76a;--text:#ffe9a0;--red:#ff4d5e;--cyan:#5fe6ea}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;overflow:hidden;background:#8f78d8;color:var(--text);font:600 17px/1.3 "Barlow Condensed","Arial Narrow",sans-serif;user-select:none;-webkit-user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#hud{position:fixed;left:0;right:0;bottom:0;padding:16px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;pointer-events:none}
-#hud>div{display:flex;flex-wrap:wrap;gap:6px;pointer-events:auto}
-button{min-height:44px;padding:0 14px;border:2px solid #1f1230;background:#3a2a55;color:#ffe9a0;font:inherit;font-size:18px;cursor:pointer;touch-action:manipulation}
-button:hover{background:#51407a}button[aria-pressed=true]{background:#ffd76a;color:#1f1230}button:focus-visible{outline:3px solid #fff}
-#acts button::first-letter{text-transform:uppercase}
-#hint{margin:0;flex-basis:100%;text-shadow:0 0 3px #1f1230,0 1px 2px #1f1230,0 0 8px #1f1230}
-#load{position:fixed;inset:0;display:grid;place-content:center;font-size:30px;font-weight:800;background:#8f78d8;color:#1f1230}
-#pad{display:none;position:fixed;left:20px;bottom:200px;width:116px;height:116px;border:3px solid #1f1230;border-radius:50%;background:#3a2a5588;touch-action:none;place-items:center}
-#knob{width:48px;height:48px;border-radius:50%;background:#ffd76a;border:3px solid #1f1230;pointer-events:none}
-@media(pointer:coarse){#pad:not([hidden]){display:grid}}
+button{min-height:44px;padding:0 14px;border:2px solid var(--ink);background:#3a2a55;color:var(--text);font:inherit;font-size:18px;cursor:pointer;touch-action:manipulation}
+button:hover{background:var(--soft)}button[aria-pressed=true]{background:var(--gold);color:var(--ink)}button:focus-visible{outline:3px solid #fff}
+h2{margin:0 0 6px;font-size:32px;line-height:1.05;font-weight:800}h3{margin:18px 0 6px;font-size:20px}p{margin:0 0 10px}ul,dl{margin:0;padding:0;list-style:none}
+.shade,#toast,#big,#mission,#compass,#gets,#bag{text-shadow:0 0 3px var(--ink),0 1px 2px var(--ink),0 0 8px var(--ink)}
+i[class^=r-]{display:inline-block;width:12px;height:12px;margin-right:7px;border:2px solid var(--ink);transform:rotate(45deg);background:var(--c)}
+.r-plate{--c:#e9e2df}.r-cable{--c:#e0703a}.r-circuit{--c:#f2c14b}.r-coolant{--c:#49d7dc}.r-core{--c:#b8f8ff}.r-seed{--c:#c9f26b}.r-alloy{--c:#b79bff}.r-fruit{--c:#ff7a2e}.r-lens{--c:#ff8fd0}
+/* only while playing */
+#play{display:none}.playing #play{display:block}#play>*{position:fixed;pointer-events:none}
+#cross{left:50%;top:50%;width:0;height:0}#red{inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#c4122ecc 120%)}
+#dir{inset:0;opacity:0}#dir::before{content:"";position:absolute;left:50%;top:calc(50% - 150px);margin-left:-60px;width:120px;height:26px;border-top:7px solid var(--red);border-radius:50%}
+#compass{left:50%;top:12px;width:min(560px,56vw);height:52px;transform:translateX(-50%);overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+#compass span{position:absolute;top:0;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:16px}#compass .pt{top:30px;opacity:.7}#compass small{display:block;font-size:14px}#compass .home{color:var(--cyan)}#compass .goal{color:var(--gold)}
+#mission{left:16px;top:14px;max-width:min(300px,38vw)}#mt{font-size:20px;font-weight:800;line-height:1.1;color:var(--gold)}
+#bag{left:16px;top:86px;font-size:16px}#bag b{margin-left:8px;color:#fff}
+#vitals{left:16px;bottom:16px;width:230px}#vitals .bar{height:16px;margin-top:5px;border:2px solid var(--ink);background:#2c1f44cc}#hp{height:100%;background:var(--red)}#food{height:100%;background:#ff9a3d}#vitals .bar.s{height:9px;display:block}#vitals .bar.s span{display:block}#water{height:100%;background:#4fc3ea}.two{display:flex;gap:8px;margin-top:4px;font-size:15px}.two>span{flex:1}#hpn{font-size:26px;font-weight:800}.building #vitals{display:none}.low #hpn{color:var(--red)}
+#use{left:50%;top:60%;transform:translateX(-50%);padding:8px 16px;border:2px solid var(--ink);background:linear-gradient(90deg,#b8862a var(--k,0%),#3a2a55 var(--k,0%));font-size:19px;pointer-events:auto!important}
+#toast{left:50%;top:22%;transform:translate(-50%,-8px);max-width:80vw;text-align:center;font-size:22px;opacity:0;transition:.25s}#toast.on{opacity:1;transform:translate(-50%,0)}#toast.done{color:var(--gold);font-weight:800}
+#big{left:0;right:0;top:30%;text-align:center;font-size:clamp(40px,8vw,84px);line-height:1;opacity:0}#big b{font-weight:800}
+#gets{right:16px;top:45%;text-align:right;font-size:18px}#gets p{margin:0 0 4px}
+/* full-screen panels */
+#menu,#over,#title{position:fixed;inset:0;overflow:auto;background:#1f1230ee;padding:clamp(16px,4vw,48px)}#menu>*{max-width:960px;margin-inline:auto}#mtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:22px}#resume{margin-left:auto}
+#over,#title{display:grid;place-content:center;justify-items:center;text-align:center;gap:8px}#over h2,#title h2{font-size:clamp(40px,8vw,72px)}#over p{max-width:46ch;font-size:20px}#title{background:#1f1230aa}
+.ship{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}.ship>li{padding:12px;background:var(--panel);border:2px solid var(--ink)}.ship .done{background:#24585c}.ship strong,.list strong{display:block;font-size:20px}.cost{display:flex;flex-wrap:wrap;gap:4px 14px}.cost b{margin-left:6px}.cost .no{color:#ff9d9d}.cost .ok{color:#a8f0c0}
+.list li{padding:10px 0;border-bottom:2px solid var(--panel)}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.row small{display:block;font-size:14px;opacity:.8}.row button{padding:6px 14px;text-align:left}dl div{display:flex;gap:16px;padding:6px 0;border-bottom:2px solid var(--panel)}dt{flex:0 0 130px;color:var(--gold)}dd{margin:0}
+/* gallery */
+#hud{position:fixed;left:0;right:0;bottom:0;padding:16px;display:none;flex-wrap:wrap;gap:8px 20px;align-items:center;pointer-events:none}.flying #hud{display:flex;justify-content:center}#hint{margin:0}#mute.low{top:auto;bottom:16px}
+#cmd{position:fixed;left:16px;bottom:96px;width:260px;height:44px;padding:0 12px;border:2px solid var(--ink);background:var(--panel);color:#fff;font:inherit;font-size:20px;user-select:text;-webkit-user-select:text}
+#load{position:fixed;inset:0;display:grid;place-content:center;font-size:30px;font-weight:800;background:#8f78d8;color:var(--ink);z-index:5}
+#pad{display:none;position:fixed;left:20px;bottom:110px;width:116px;height:116px;border:3px solid var(--ink);border-radius:50%;background:#3a2a5588;touch-action:none;place-items:center}#knob{width:48px;height:48px;border-radius:50%;background:var(--gold);border:3px solid var(--ink);pointer-events:none}
+#touch{display:none;position:fixed;right:16px;bottom:24px;grid-template-columns:auto auto;gap:8px}@media(pointer:coarse){.playing #pad{display:grid}.playing #touch{display:grid}}
 #eye{position:fixed;left:-15%;width:130%;top:50%;height:0;transform:translateY(-50%);border-radius:50%;box-shadow:0 0 0 300vmax #0b0512;pointer-events:none}
-#eye[hidden]{display:none}
-.opening #hud,.opening #pad{display:none!important}
-#open{text-align:center;padding:0 20px;position:fixed;inset:auto 0 9vh;display:grid;justify-items:center;gap:8px;font-size:26px;pointer-events:none;text-shadow:0 0 4px #1f1230,0 0 10px #1f1230}
-#open[hidden]{display:none}#open>*{opacity:0;transition:opacity .4s}#open.on>*{opacity:1}
-#track{width:240px;height:10px;border:2px solid #1f1230;background:#3a2a55}#bar{height:100%;width:0;background:#ffd76a}
-#take{position:fixed;left:50%;top:56%;transform:translateX(-50%)}#take[hidden]{display:none}
-#bag{position:fixed;top:16px;left:16px;font-size:20px;text-shadow:0 0 3px #1f1230,0 0 8px #1f1230;white-space:pre-wrap}
-#mute{position:fixed;top:16px;right:16px;opacity:.9;z-index:2}
-#skip{position:fixed;top:70px;right:16px;opacity:.85;pointer-events:auto}
+#open{text-align:center;padding:0 20px;position:fixed;inset:auto 0 9vh;display:grid;justify-items:center;gap:8px;font-size:26px;pointer-events:none;text-shadow:0 0 4px var(--ink),0 0 10px var(--ink)}#open>*{opacity:0;transition:opacity .4s}#open.on>*{opacity:1}#track{width:240px;height:10px;border:2px solid var(--ink);background:#3a2a55}#bar{height:100%;width:0;background:var(--gold)}
+#mute{position:fixed;top:16px;right:16px;opacity:.9;z-index:4}#skip{position:fixed;top:70px;right:16px;opacity:.85;pointer-events:auto}
+@media(max-width:600px){#compass{top:64px;width:92vw}#mission{max-width:58vw}#bag{top:124px}#vitals{width:150px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
 </head><body>
 <canvas id="view" aria-label="First-person view of the dune planet"></canvas>
 <div id="load">Raising the dunes</div>
-<div id="hud"><p id="hint"></p>
-<div id="who" role="group" aria-label="View"><button id="v1" data-i="0">01 Flyer</button><button id="v2" data-i="1">07 Hopper</button><button id="v3" data-i="2">10 Swimmer</button><button id="v4" data-i="3">Walk (F)</button></div>
-<div id="acts" role="group" aria-label="Animation"></div></div>
-<button id="mute">Sound off (M)</button>
-<div id="bag" role="status"></div><button id="take" hidden></button>
+<div id="play"><div id="red"></div><div id="dir"></div><div id="cross"></div><div id="compass"><div id="marks"></div></div>
+<div id="mission"><div id="mt"></div><div id="mn"></div></div><ul id="bag"></ul><div id="gets"></div><div id="big"></div><div id="toast" role="status"></div>
+<button id="use" hidden></button><div id="vitals" class="shade"><span id="hpn"></span> health<div class="bar"><div id="hp"></div></div><div class="two"><span>Food<span class="bar s"><span id="food"></span></span></span><span>Water<span class="bar s"><span id="water"></span></span></span></div></div></div>
+<div id="extra"></div>
+<div id="touch"><button data-k="KeyB">Build</button><button data-k="KeyC">Eat</button><button data-k="KeyV">Scan</button><button data-k="Tab">Menu</button><button data-k="aim">Aim</button><button data-k="fire">Fire</button></div>
+<div id="hud" class="shade"><p id="hint"></p></div>
+<input id="cmd" hidden aria-label="Command" autocomplete="off" spellcheck="false">
 <div id="eye" hidden></div>
 <div id="open" hidden><span>Hold E or press and hold to open the door</span><div id="track"><div id="bar"></div></div><button id="skip">Skip</button></div>
 <div id="pad" aria-label="Move"><div id="knob"></div></div>
+<div id="menu" hidden><div id="mtabs"></div><div id="mbody"></div></div>
+<div id="over" hidden></div>
+<div id="title" hidden><h2>Welcome back</h2><div class="row"><button id="cont">Continue</button><button id="fresh">New game</button></div></div>
+<button id="mute">Sound off (M)</button>
 <script type="module">
 import('./main.js').catch(e=>{const l=document.getElementById('load');if(l)l.textContent='This needs a browser with WebGL 2 turned on.';console.error(e)});
 </script>

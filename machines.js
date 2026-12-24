@@ -1,19 +1,24 @@
 // Dead machines of the old civilisation: six kinds, each a gutted frame plus parts that come off.
-//   machines()        -> Group with .list (machine groups), .solids ({x,z,r}) and .update(t)
+//   machines()        -> Group with .list (machine groups), .solids ({x,z,r}) and .update(t). Shapes are only made when you come near.
 //   strip(machine, i) -> pops part i off, drops it on the sand, returns its resource (null if already taken)
 // Every machine: userData = { machine, parts:[{ name, resource, mesh, stripped }] }.
-// To save draw calls, all the frames, sand drifts and litter are one mesh in world space (group.frames).
+// To save draw calls, the frames, sand drifts and litter of machines that lie close together are one mesh.
 import * as T from 'three';
 import { U, VERT, mat, height, normalAt } from './ink.js';
+import { SITES } from './sites.js';
+import { pitGround } from './world.js';
 
 const S = Math.sin, C = Math.cos, PI = Math.PI, V = (x, y, z) => new T.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t, cl = x => Math.min(1, Math.max(0, x));
-let seed = 41; const rnd = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + (b - a) * seed / 2147483647; };
-export const SHELL = 0, DARK = 1, CABLE = 2, BOARD = 3, GLOW = 4, LENS = 5, VENT = 6, SAND = 7, GOLD = 8, TANK = 9, FLOOR = 10, PANE = 11;
+// where the baked dune shadows are centred. They follow the player (world.js moves them)
+U.uDunB = { value: null }; U.uDunC = { value: new T.Vector2() };
+export const DUNSH = `uniform sampler2D uDunB; uniform vec2 uDunC;\nfloat dunSh(vec2 p){ vec2 q=(p-uDunC)/1600.; float e=max(abs(q.x),abs(q.y)); return mix(texture(uDunB,q+.5).r,1.,smoothstep(.46,.498,e)); }\n`;
+let seed = 41; export const seedIO = v => v === undefined ? seed : (seed = v); const rnd = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + (b - a) * seed / 2147483647; };
+export const SHELL = 0, DARK = 1, CABLE = 2, BOARD = 3, GLOW = 4, LENS = 5, VENT = 6, SAND = 7, GOLD = 8, TANK = 9, FLOOR = 10, PANE = 11, BONE = 12, CLOTH = 13;
 export const CYAN = 0, AMBER = 1;
 
 /* ---------- surface ---------- */
 // aP = kind, u, v (metres over the surface), w (cable: how far it sways; glow: 0 cyan, 1 amber)
-const skinSrc = /* glsl */`
+const skinSrc = DUNSH + /* glsl */`
 float band(float d,float w){ float f=fwidth(d)+1e-5; return 1.-smoothstep(w,w+f*uPx,abs(d)); }
 void main(){
   vec3 n=normalize(gl_FrontFacing?vN:-vN); float k=floor(vP.x+.5), u=vP.y, v=vP.z, sd=fract(vId*7.13), id=fract(vId*.618)+.1;
@@ -22,7 +27,7 @@ void main(){
     vec2 p=vW.xz; float e=clamp(vZ*.0035,.10,1.6); n=normalize(mix(n,normalize(vec3(dune(p-vec2(e,0))-dune(p+vec2(e,0)),2.*e,dune(p-vec2(0,e))-dune(p+vec2(0,e)))),smoothstep(.35,.85,v))); sun=dot(n,uSun);
     float a=dot(p,WD), b=dot(p,PD), st=n2(vec2(b*1.1+a*.12,a*.07))*.6+n2(vec2(b*3.1,a*.16+9.))*.4-.5, big=fb2(p*.022)-.5, t=sun+st*.13;
     vec3 c=mix(vec3(.80,.325,.42),vec3(.935,.465,.49),smoothstep(.22,.30,t)); c=mix(c,vec3(.965,.535,.47),smoothstep(.42,.50,t+big*.35)*.8); c=mix(c,vec3(1.,.815,.42),smoothstep(.53,.56,t+big*.12));
-    float dk=max(1.-min(s,smoothstep(.40,.46,texture(uDune,p/1600.+.5).r+st*.1)),1.-smoothstep(.13,.17,t));
+    float dk=max(1.-min(s,smoothstep(.40,.46,dunSh(p)+st*.1)),1.-smoothstep(.13,.17,t));
     float r=p.y*.62+p.x*.20+2.6*n2(p*.085)+1.1*n2(p*.27)+sin(b*.05)*2.; c=mix(c,c*vec3(.75,.6,.75),pen(r,.13,15.)*smoothstep(.3,.52,n2(vec2(r*.35,p.x*.23-p.y*.06)+3.))*(1.-dk)*.7);
     vec3 dc=mix(vec3(.33,.19,.40),vec3(.47,.25,.46),smoothstep(-.1,.16,sun)*.7+(big+.1)*.4); dc=mix(dc,vec3(.17,.09,.25),pen(b*.9+a*.10+1.2*n2(p*.16),.34,7.5)*smoothstep(.25,.6,n2(vec2(b*.7,a*.11)))*.7); dc=mix(dc,vec3(.72,.32,.45),pen(b*.9+a*.1+.5+1.2*n2(p*.16),.10,19.)*.4); c=mix(c,dc,dk); c=mix(c,vec3(.925,.565,.735),hz*.93);
     put(c,(viewMatrix*vec4(n,0.)).xyz*.75,vZ,0.,hz); return; }
@@ -45,6 +50,8 @@ void main(){
   else if(k==8.) c=vec3(.86,.60,.33);
   else if(k==9.){ c=mix(vec3(.50,.36,.58),vec3(.56,.42,.62),sd); ink=band(fract(v*1.1)-.5,.012); float w=max(abs(fract(u*.5+.5)-.5)*2.-.11,abs(v-1.35)-.62);      // coolant tank with a sight glass
     c=mix(c,v<1.05+.04*sin(uTime*.7+u*9.)?vec3(.20,.66,.72):vec3(.13,.09,.22),1.-smoothstep(0.,fwidth(w)+.01,w)); ink=max(ink,band(w,.022)); g=band(fract(v*.45)-.5,.022); }
+  else if(k==12.){ c=mix(vec3(.80,.62,.66),vec3(.93,.80,.72),smoothstep(.42,.5,n3(vR*.35+sd*9.))); ink=pen(u*.9+n3(vR*.5)*1.6,.12*smoothstep(.45,.7,n3(vR*.8+3.)),10.)*.7; hot=.6; }   // old bone
+  else if(k==13.){ float q=fract(u*.9+sd*3.); c=sd<.4?mix(vec3(.72,.34,.42),vec3(.86,.55,.47),step(.5,q)):sd<.7?mix(vec3(.24,.42,.52),vec3(.60,.55,.66),step(.62,q)):mix(vec3(.80,.55,.36),vec3(.62,.36,.48),step(.7,q)); c*=.82+.3*n3(vR*1.3+sd*9.); ink=band(fract(u*.9+sd*3.)-.5,.008)*.6+pen(v*3.+nz*.8,.07,16.)*.4; hot=.5; }   // sun-bleached awning
   else if(k==10.){ c=mix(vec3(.34,.245,.45),vec3(.42,.31,.52),sd); vec2 q=abs(vec2(u,v)-1.15); float e=max(q.x,q.y); g=band(e-.98,.018)*step(.35,sd)+band(length(vec2(u,v)-1.15)-.5,.016)*step(.72,sd)+band(u-1.15,.014)*step(.5,length(vec2(u,v)-1.15))*step(.72,sd); ink=band(e-1.12,.02); }   // deck plate
 #ifdef BIG
   if(k==0.||k==1.||k==6.) c=c*1.26+vec3(.045,.04,.065);
@@ -75,6 +82,16 @@ void main(){
   o=mix(o,vec3(.80,.55,.86),hz*.85);
   put(o,(viewMatrix*vec4(n,0.)).xyz,vZ,id,hz);
 }`, sway = { vertexShader: 'uniform float uTime;\n' + VERT.replace('vW=w.xyz;', 'if(aP.x>1.5&&aP.x<2.5) w.xyz+=aP.w*vec3(sin(uTime*1.3+w.z*1.7),.25*sin(uTime*2.1+w.x),sin(uTime*.9+w.x*1.9)); vW=w.xyz;') };
+// the same skin for whole towns (end = where they melt into the sky) and for the great city, which has to read from 1.5 km
+export const AIR = /* glsl */`
+vec3 skyAt(vec3 w){ float y=normalize(w-cameraPosition).y; vec3 c=mix(vec3(.94,.65,.90),vec3(.80,.58,.94),smoothstep(0.,.17,y)); c=mix(c,vec3(.61,.48,.92),smoothstep(.12,.40,y)); return mix(c,vec3(.46,.37,.82),smoothstep(.4,1.,y)); }
+void melt(float z,float a,float b){ float f=(z-a)/(b-a); if(f>0.&&h1(floor(gl_FragCoord.xy))<f) discard; }
+float cityAir(float z,float y){ return 1.-exp(-pow(z/mix(430.,980.,smoothstep(-8.,150.,y)),1.45)); }
+`;
+export const INST = v => v.replace('vId+=float(gl_InstanceID)*.13;', 'float q0=fract(instanceMatrix[3].x*.0137+instanceMatrix[3].z*.0071); vId+=floor(q0*32.)*.25; vR+=q0*60.;');   // each copy keeps its own wear
+const airy = (src, hz, a, b) => AIR + src.replace('float hz=1.-exp(-pow(vZ/520.,1.3))', `melt(vZ,${a},${b}); float hz=${hz}`).replace('o=mix(o,vec3(.80,.55,.86),hz*.85);', 'o=mix(o,skyAt(vW),hz*.94);');
+export const townSkin = mat('#define BIG\n' + airy(skinSrc, '1.-exp(-pow(vZ/470.,1.4))', '640.', '720.'), {}, sway);
+export const citySkin = mat('#define BIG\n' + airy(skinSrc, 'cityAir(vZ,vW.y)', '1650.', '1950.'), {}, { vertexShader: INST(sway.vertexShader) });
 export const skin = mat(skinSrc, {}, sway), bigSkin = mat('#define BIG\n' + skinSrc, {}, sway);      // BIG: the same for walls and towers, lighter in shade, gold only where the sun hits square on
 
 /* ---------- geometry kit ---------- */
@@ -241,6 +258,53 @@ const KINDS = {
     cb.loom([.4, 4.4, .2], [.5, 3.9, .5], -.1, 3, .1); cb.loom([-.7, 4.2, .15], [-.4, 1.0, .5], .2, 4, .1); cb.torn([-.9, 3.4, .2], [-.2, 0, 1], 1.5, .035); cb.torn([.8, 1.5, .2], [.2, .1, 1], 1.1, .035);
     return [F, ['Screen face', 'circuit', fc], ['Loose wiring', 'cable', cb], .95];
   },
+  'light projector'() { // the city's lamps: a brass throat on a yoke, its lenses still whole
+    const F = new Kit(), l1 = new Kit(), l2 = new Kit(), hd = new Kit(), bd = new Kit(), B = M4(0, 2.0, .1, .32, 0, .12); for (const k of [l1, l2, hd]) k.base = B;
+    F.lathe([[1.3, -.5], [1.28, .1], [.9, .3], [.5, .5], [.4, .8]], SHELL, 22); F.ring([0, .3, 0], .95, .05, [PI / 2, 0, 0]); for (const x of [-1, 1]) F.tube([[x * .25, .7, 0], [x * 1.05, 1.0, 0], [x * 1.15, 1.7, 0], [x * 1.05, 2.05, .1]], t => .18 - .05 * t, SHELL, { seg: 7, n: 9 });
+    F.base = B; F.lathe([[.55, -1.3], [.75, -.9], [.8, 0], [1.0, .7], [1.05, .95]], DARK, 24, { m: M4(0, 0, 0, PI / 2) }); for (const z of [-.8, -.1, .6]) F.ring([0, 0, z], .92, .06, [0, 0, 0], z > .5 ? GOLD : DARK, 26); F.base = new T.Matrix4();
+    l1.ball([0, 0, 1.0], [.92, .92, .26], LENS, 22, 10); l1.ring([0, 0, 1.0], .95, .07, [0, 0, 0], GOLD, 28); l2.ball([0, 0, -1.35], [.5, .5, .2], GLOW, 16, 8, { w: AMBER }); l2.ring([0, 0, -1.35], .54, .06, [0, 0, 0], GOLD, 20);
+    hd.plate((u, v) => { const a = lerp(.3, PI - .3, u), q = 1.12 + v * .1; return V(C(a) * q, S(a) * q, lerp(.2, 1.7, v)); }, 12, 3, .07, { uv: [3, 1.5] }); bd.box([.62, .75, .72], .7, .5, .3, BOARD, [-.4, .5, 0], .05); bd.loom([.4, .8, .6], [.3, 1.8, -.6], .4, 4, .1);
+    return [F, ['Great lens', 'lens', l1], ['Heart lens', 'lens', l2], ['Alloy hood', 'alloy', hd], ['Aiming brain', 'circuit', bd], 1.6];
+  },
+  'gyro engine'() { // three nested rings that kept the city level, seized for good
+    const F = new Kit(), a1 = new Kit(), a2 = new Kit(), co = new Kit(), tk = new Kit();
+    F.lathe([[1.7, -.6], [1.65, .15], [1.2, .35], [.9, .3]], SHELL, 26); F.ring([0, .3, 0], 1.3, .06, [PI / 2, 0, 0]); for (const x of [-1, 1]) F.box([x * 1.75, 1.0, 0], .5, 2.6, .9, SHELL, [0, 0, x * -.12], .1);
+    F.ring([0, 1.9, 0], 1.62, .13, [0, .3, 0], DARK, 40); a1.ring([0, 1.9, 0], 1.42, .15, [PI / 2 + .5, .2, 0], GOLD, 40); a1.box([1.4, 1.9, 0], .3, .4, .4, DARK); a2.ring([0, 1.9, 0], 1.1, .14, [.4, 1.2, 0], SHELL, 34); a2.ring([0, 1.9, 0], 1.1, .05, [.4, 1.2, .1], GOLD, 34, 4);
+    co.ball([0, 1.9, 0], .52, GLOW, 18, 12, { w: CYAN }); co.ring([0, 1.9, 0], .6, .06, [PI / 2, 0, 0], DARK, 22); co.ring([0, 1.9, 0], .6, .06, [0, 0, 0], GOLD, 22); tk.cyl([-1.2, .7, 1.1], .32, .36, 1.2, TANK, [0, 0, .1], 14); tk.ring([-1.2, 1.3, 1.1], .3, .05, [PI / 2, 0, 0], GOLD, 14); tk.torn([-1.1, 1.3, 1.1], [.6, .5, 0], 1.4, .05);
+    F.loom([1.5, .6, .4], [.3, .1, 1.9], .2, 5, .15, .045);
+    return [F, ['Gold gimbal', 'alloy', a1], ['Inner gimbal', 'alloy', a2], ['Spin core', 'core', co], ['Damper fluid', 'coolant', tk], 2.0];
+  },
+  'sky anchor'() { // one claw of the chains that held the floating city, fallen nose first
+    const F = new Kit(), c1 = new Kit(), c2 = new Kit(), pl = new Kit(), cb = new Kit(), B = M4(0, .3, 0, .22, 0, -.2); for (const k of [F, c1, c2, pl, cb]) k.base = B;
+    F.tube([[0, -1, 0], [0, 1.2, 0], [.05, 3.2, 0], [.2, 4.6, 0]], t => .42 - .18 * t, SHELL, { seg: 9, n: 9 }); for (const y of [1.0, 2.0, 3.1]) F.ring([.03, y, 0], .48 - y * .04, .09, [PI / 2, 0, 0], DARK, 20); F.ring([.25, 5.1, 0], .5, .13, [0, .4, 0], GOLD, 24);
+    const claw = (K, a) => { K.tube([[C(a) * .3, 2.4, S(a) * .3], [C(a) * 1.3, 2.5, S(a) * 1.3], [C(a) * 1.75, 1.4, S(a) * 1.75], [C(a) * 1.35, .2, S(a) * 1.35]], t => .26 - .2 * t, GOLD, { seg: 7, n: 14 }); K.ball([C(a) * 1.3, 2.5, S(a) * 1.3], .24, DARK, 10, 7); }; claw(c1, .5); claw(c2, 2.6); claw(F, 4.7);
+    pl.plate(rev(() => .62, .2, 2.6, 2.7, 4.0, { jag: .1 }), 8, 3, .06); cb.loom([.2, 4.9, 0], [1.9, .1, .8], .3, 5, .15, .06); cb.torn([.25, 5.4, 0], [-.6, .4, .5], 2.6, .07);
+    return [F, ['Anchor claw', 'alloy', c1], ['Second claw', 'alloy', c2], ['Alloy sleeve', 'alloy', pl], ['Chain cable', 'cable', cb], 1.7];
+  },
+  'dry planter'() { // a garden trough; the plants are dust but the pods are sleeping
+    const F = new Kit(), p = [new Kit(), new Kit()], tr = new Kit(); F.plate((u, v) => { const a = u * 2 * PI, q = 1 + .12 * v, pw = (x, e) => Math.sign(x) * Math.abs(x) ** e; return V(pw(C(a), .5) * 1.25 * q, lerp(-.4, .75, v), pw(S(a), .5) * .6 * q); }, 24, 3, .09, { uv: [5, 1] }); F.grid((u, v) => V((u - .5) * 2.4, .6 + .08 * S(u * 9 + v * 4), (v - .5) * 1.1), 6, 3, SAND, { uv: [2, 1] });
+    for (let i = 0; i < 7; i++) { const x = -1 + i * .33, h = 1.0 + (i * 5 % 4) * .28, K = i % 7 === 2 ? p[0] : i % 7 === 4 ? p[1] : F, z = (i % 3 - 1) * .22; K.tube([[x, .5, z], [x + .08, .6 + h * .5, z], [x + .3 * S(i * 2), .6 + h, z + .15]], t => .045 - .02 * t, CABLE, { seg: 4, n: 5 }); if (K !== F) { K.ball([x + .3 * S(i * 2), .55 + h, z + .15], [.17, .24, .17], GLOW, 10, 8, { w: AMBER }); for (const e of [-1, 1]) K.ball([x + .06 + e * .12, .7 + h * .4, z + .06], [.11, .15, .11], GOLD, 8, 6); } }
+    tr.tube([[-1.4, .1, .5], [-1.45, 1.2, .5], [0, 1.9, .3], [1.45, 1.2, .5], [1.4, .1, .5]], .045, TANK, { seg: 5, n: 12 }); for (const x of [-.6, 0, .6]) tr.ball([x, 1.72, .33], .07, GOLD, 6, 5);
+    return [F, ['Sleeping pods', 'seed', p[0]], ['Sleeping pods', 'seed', p[1]], ['Watering pipe', 'coolant', tr], 1.35];
+  },
+  'water pump'() { // the heart of a small town: fat cylinder, flywheel, gauges
+    const F = new Kit(), fw = new Kit(), cy = new Kit(), gg = new Kit(), hs = new Kit(); F.box([0, .1, 0], 2.4, .5, 1.6, DARK, [0, 0, 0], .08); F.lathe([[.55, .3], [.62, .5], [.62, 1.9], [.45, 2.2], [.2, 2.35], [.2, 2.7]], SHELL, 18, { m: M4(-.5, 0, 0) }); for (const y of [.7, 1.7]) F.ring([-.5, y, 0], .64, .05, [PI / 2, 0, 0]); F.box([.75, 1.0, 0], .3, 1.6, .5, SHELL, [0, 0, 0], .06);
+    fw.ring([.95, 1.5, 0], .85, .1, [0, PI / 2, 0], SHELL, 30); for (let i = 0; i < 5; i++) fw.tube([[.95, 1.5, 0], [.95, 1.5 + S(i * 1.257) * .82, C(i * 1.257) * .82]], .045, DARK, { seg: 4, n: 1 }); fw.ball([.95, 1.5, 0], .16, GOLD, 10, 7); cy.cyl([-.5, 1.2, .78], .2, .22, 1.3, TANK, [0, 0, 0], 12); cy.cyl([-.05, 1.0, .7], .16, .18, 1.0, TANK, [0, 0, 0], 12);
+    gg.box([-.5, 2.0, .62], .62, .4, .12, DARK, [-.2, 0, 0], .03); for (const x of [-.65, -.35]) gg.ball([x, 2.0, .7], [.12, .12, .05], LENS, 10, 6); hs.tube([[-.5, 2.7, 0], [-.2, 3.1, .1], [.6, 2.6, .5], [1.3, .9, 1.1], [1.7, .05, 1.6]], .12, CABLE, { seg: 7, n: 16 }); hs.torn([-.9, .6, .3], [-1, .2, .5], 1.5, .07);
+    return [F, ['Flywheel', 'plate', fw], ['Water cylinders', 'coolant', cy], ['Gauges', 'circuit', gg], ['Hoses', 'cable', hs], 1.55];
+  },
+  'sand cart'() { // hand cart on three fat wheels, loaded and never unloaded
+    const F = new Kit(), w1 = new Kit(), bd = new Kit(), ld = new Kit(), rp = new Kit(); F.box([0, .75, 0], 1.5, .14, 2.5, DARK, [0, 0, 0], .04); F.tube([[-.5, .8, 1.2], [-.45, 1.1, 2.0], [0, 1.25, 2.3], [.45, 1.1, 2.0], [.5, .8, 1.2]], .05, GOLD, { seg: 5, n: 10 });
+    const wheel = (K, x, z, r) => { K.cyl([x, r, z], r, r, .3, SHELL, [0, 0, PI / 2], 18); K.ring([x + .16 * Math.sign(x || 1), r, z], r * .6, .05, [0, PI / 2, 0], GOLD, 16); }; wheel(F, -.9, -.7, .55); wheel(w1, .9, -.7, .55); wheel(F, .01, 1.0, .42);
+    bd.plate((u, v) => V(lerp(-.75, .75, u), .82 + v * .7, -1.2 - .12 * v), 4, 1, .06); for (const s of [-1, 1]) bd.plate((u, v) => V(s * (.75 + v * .12), .82 + v * .6, lerp(-1.2, 1.1, u)), 4, 1, .06); ld.box([-.2, 1.2, -.5], .8, .7, .8, SHELL, [0, .3, 0], .07); ld.box([.3, 1.1, .4], .6, .5, .6, SHELL, [0, -.4, .05], .07); ld.box([-.2, 1.2, -.5], .82, .08, .82, GOLD, [0, .3, 0], .02);
+    for (let i = 0; i < 4; i++) rp.ring([-.3, .9 + i * .07, .5], .3 - i * .02, .045, [PI / 2, 0, 0], CABLE, 18); rp.torn([-.6, 1.0, .5], [-.6, .2, .3], 1.4, .045);
+    return [F, ['Wheel', 'plate', w1], ['Cart sides', 'plate', bd], ['Sealed boxes', 'plate', ld], ['Rope coil', 'cable', rp], 1.45];
+  },
+  'kitchen range'() { // where a whole street ate
+    const F = new Kit(), dr = new Kit(), hd = new Kit(), dl = new Kit(), pp = new Kit(); F.box([0, .55, 0], 2.2, 1.3, .9, SHELL, [0, 0, 0], .1); F.box([0, 1.22, 0], 2.3, .08, 1.0, DARK, [0, 0, 0], .03); for (const x of [-.65, 0, .65]) F.ring([x, 1.28, 0], .24, .035, [PI / 2, 0, 0], GOLD, 16); F.lathe([[0, 0], [.2, .02], [.26, .28], [.24, .3]], DARK, 14, { m: M4(-.65, 1.28, 0) });
+    dr.plate((u, v) => V(lerp(-.55, .55, u), lerp(.1, .85, v), .5 + .4 * (1 - v)), 4, 2, .06); dr.tube([[-.35, .85, .56], [.35, .85, .56]], .035, GOLD, { n: 2 }); hd.plate((u, v) => V(lerp(-1.1, 1.1, u) * (1 - v * .65), 2.0 + v * .9, lerp(.5, .1, v)), 6, 3, .06); hd.tube([[0, 2.9, .0], [0, 3.6, -.05], [.1, 4.3, -.1]], .17, SHELL, { seg: 8, n: 5 });
+    dl.box([.85, 1.6, -.3], .45, .5, .1, BOARD, [0, -.2, 0], .02); dl.box([.85, 1.6, -.22], .2, .05, .04, GLOW, [0, -.2, 0], .01, { w: AMBER }); pp.loom([.9, 1.4, -.3], [1.4, .05, .5], .3, 4, .1, .04); return [F, ['Oven door', 'plate', dr], ['Cooker hood', 'plate', hd], ['Heat control', 'circuit', dl], ['Range wiring', 'cable', pp], 1.3];
+  },
 };
 // carcass of a cabinet, also used for the dead rows in the machine hall; v picks how gutted it is
 export function rackFrame(F, v) {
@@ -250,28 +314,40 @@ export function rackFrame(F, v) {
   if (v % 2) F.box([.45, 2.62, .5], .10, .05, .03, GLOW, [0, 0, 0], .01, { w: v % 4 === 1 ? AMBER : CYAN });
 }
 
-/* ---------- the three places worth raiding: middle x, z and heading; local +Z is the way in ---------- */
-export const AREAS = { hall: [-20, -95, .24], street: [63, -7, -1.126], yard: [-62, 72, 2.356] };
+/* ---------- the places worth raiding: middle x, z and heading, straight from sites.js; local +Z is the way in ---------- */
+export const AREAS = Object.fromEntries(SITES.map(s => [s.id, [s.x, s.z, s.a]]));
 export const inArea = ([x, z, a], r, f) => [x + r * C(a) + f * S(a), z - r * S(a) + f * C(a)];      // r = to the right of someone walking out, f = toward the way in
-const spot = (kind, area, r, f, yaw, ...o) => [kind, ...inArea(AREAS[area], r, f), AREAS[area][2] + yaw, ...o];
 
-/* ---------- where they lie: kind, x, z, yaw, lean x, lean z, how far sunk, size ---------- */
-const PLACES = [
-  // the loose cluster you meet first
-  ['power core', -18.5, -42, .35, .05, .06, .10, 1], ['memory monolith', -11.5, -44.5, .35, -.12, .13, .45, 1.1], ['dead walker', -8.6, -36.5, .75, 0, .05, .12, 1], ['relay dish', -18.5, -52, .55, .05, -.06, .15, 1.15],
-  // singles and pairs among the ruins
-  ['coil pylon', -22.4, -27.5, .5, .05, -.10, .2, 1], ['dew condenser', 7, -52.5, -.3, -.05, .08, .25, 1], ['coil pylon', 12, -86, -.4, -.06, .14, .35, 1.1], ['memory monolith', 21, -94, -.3, .16, -.10, .7, 1.25],
-  ['dead walker', 60, -83, -2.2, .05, -.12, .2, 1.1], ['power core', 24, 34, 2.6, -.05, .1, .15, 1.05], ['dew condenser', -26, 29, 2.3, .08, -.10, .35, 1], spot('relay dish', 'yard', 8.2, -3.4, -.5, -.05, .08, .25, 1.05),
-  spot('power core', 'hall', 6.9, -8.5, -.7, .04, .05, .15, .95), ['coil pylon', -24, -72, .3, -.05, -.16, .3, 1.05],
-  // the machine hall
-  spot('data rack', 'hall', 3.9, 9.4, -1.35, .03, -.05, .1, 1), spot('data rack', 'hall', -4.1, -1.2, 1.4, -.04, .06, .15, 1),
-  // the street
-  spot('sand skiff', 'street', -2.6, 14, .5, .10, .12, .28, 1.05), spot('sand skiff', 'street', 2.9, -13, -2.5, -.12, -.16, .35, 1.05), spot('street screen', 'street', 4.7, 1.5, -.9, .04, .09, .15, 1),
-  // the relay yard
-  spot('coil pylon', 'yard', -7.5, 5, .4, .08, .10, .25, 1.25),
-];
-// cables that run half buried from one machine to the next
-const LINKS = [[0, 1], [1, 2], [0, 3], [6, 7]];
+/* ---------- where they lie: kind, metres right, metres toward the way in, yaw, lean x, lean z, how far sunk, size, lift ---------- */
+// lift: metres above the sand (indoors), or the name of a height in TOPS. In the city r and f are metres from the Light Well, f back toward the crash.
+// what each place is good for follows RES 'from' in data.js. Saved games count machines in this order, so only ever add new ones at the very end.
+const hC = (X, Z) => height(520 + X, -2750 + Z);
+export const TOPS = { well: 12.4, steps: Math.max(...[[-22, 18], [22, 18], [0, 0], [-22, -18], [22, -18]].map(([a, b]) => hC(52 + a, 300 + b))) + 24.3, lookout: hC(-205, -72) + 42, high: hC(-58, 392) + 21.4 }; TOPS.garden = TOPS.steps + 1;
+export const MACHINES = {
+  hall: [['data rack', 3.9, 9.4, -1.35, .03, -.05, .1, 1], ['data rack', -4.1, -1.2, 1.4, -.04, .06, .15, 1], ['power core', 6.9, -8.5, -.7, .04, .05, .15, .95],
+    ['memory monolith', -37, 24, .5, -.06, .08, .3, 1.1], ['data rack', -43, -3, 1.2, .05, .04, .1, 1.05], ['memory monolith', -34, -31, 2.4, .10, -.08, .4, 1.15],
+    ['dead walker', 10, 34, -2.0, .05, -.08, .15, 1.1], ['relay dish', -14, 43, .5, .05, -.06, .15, 1.1], ['data rack', 41, 14, -1.5, .05, -.10, .1, 1]],
+  street: [['sand skiff', -2.6, 14, .5, .10, .12, .28, 1.05], ['sand skiff', 2.9, -13, -2.5, -.12, -.16, .35, 1.05], ['street screen', 4.7, 1.5, -.9, .04, .09, .15, 1],
+    ['dew condenser', -41, 3, .4, -.05, .08, .25, 1.1], ['dew condenser', -36, -7, 2.0, .06, -.05, .25, 1], ['dew condenser', 41, 11, -1.4, .04, .05, .2, 1], ['dew condenser', 15, 47, 2.8, .04, .06, .2, 1],
+    ['sand skiff', 32, -30, 1.3, .10, -.10, .3, 1.05], ['street screen', -19, 31, 2.7, .05, -.08, .15, 1.05], ['dead walker', -4, -52, .3, .05, .10, .15, 1.05]],
+  yard: [['coil pylon', -7.5, 5, .4, .08, .10, .25, 1.25], ['relay dish', 8.2, -3.4, -.5, -.05, .08, .25, 1.05], ['power core', -33, 25, .9, .05, .06, .15, 1.05], ['power core', 25, -22, -1.9, -.05, .08, .2, 1.1],
+    ['coil pylon', 35, 10, -.4, -.06, .14, .3, 1.15], ['coil pylon', -24, -38, 1.9, .07, -.09, .3, 1.2], ['relay dish', 27, 37, 2.6, .05, .06, .2, 1.15], ['dead walker', -41, -4, 1.2, .04, -.08, .15, 1.1]],
+  row: [['kitchen range', -14.9, 62, 1.57, 0, 0, 0, 1, .1], ['sand cart', 1.6, 55, .4, .04, .03, .12, 1], ['dry planter', -6.4, 53.5, 1.5, .03, .02, .1, 1], ['street screen', 5.4, 45, -1.3, .04, .08, .15, .9], ['sand cart', -2.4, 33, 2.6, .05, -.05, .15, 1.05], ['water pump', 19, 14, -1.6, .02, .03, .1, 1.1],
+    ['dry planter', 6.4, 22, 1.6, .02, .04, .1, 1], ['dew condenser', -20, -24, 1.4, .04, .05, .2, .95], ['sand cart', 2.2, 4, -.5, .08, .1, .2, 1], ['street screen', -5.6, -4, 1.4, .05, -.07, .15, .9], ['kitchen range', 14.6, -30, -1.57, .02, .02, .05, 1], ['sand cart', -1.6, -22, 3.5, .04, .06, .12, 1],
+    ['water pump', 8, -60, -.6, .02, .03, .1, 1.1], ['dry planter', -6.5, -38, 1.5, .04, .02, .12, 1], ['dew condenser', 21, -8, -1.8, .05, .05, .2, 1], ['street screen', 5.6, -48, -1.2, .03, .08, .15, .95], ['sand cart', -8, -62, 1.1, .05, .06, .15, 1.05], ['sand cart', 20, 40, .6, .1, .05, .2, 1]],
+  dunes: [['sand cart', -13, 21, .8, .05, .04, .12, 1], ['water pump', -36, 20, 1.6, .02, .03, .1, 1.15], ['sand cart', -14, 38, 2.4, .04, .06, .15, 1], ['kitchen range', -17, 12, 1.4, .03, .02, .08, 1], ['dew condenser', -39, -10, .8, .04, .05, .2, 1], ['dry planter', -20, -5, 0, .02, .03, .1, 1], ['street screen', -14, 5, 1.3, .03, .08, .15, .95],
+    ['sand cart', 3, 8, 1.7, .06, .08, .15, 1.05], ['dew condenser', 26, 14, -1.2, .05, .04, .2, 1], ['sand cart', -14, -34, -.6, .05, .04, .12, 1], ['water pump', 10, -50, 2.8, .03, .03, .12, 1.1], ['dry planter', -17, 50, .3, .02, .03, .1, 1], ['street screen', -3, 52, 2.8, .04, .08, .15, .9], ['sand cart', 25, -20, 2.0, .1, .1, .25, 1],
+    ['water pump', -26, -62, .4, .03, .03, .1, 1.1], ['dew condenser', -52, 42, 1.2, .05, .04, .2, 1], ['sand cart', 34, 8, -.8, .08, .05, .2, 1.05]],
+  mast: [['sand cart', 3.4, 44, .5, .05, .04, .12, 1], ['water pump', -21, 24, 1.5, .02, .03, .1, 1.15], ['kitchen range', 21, 40, -1.4, .03, .02, .06, 1], ['dry planter', -4, 30, 1.5, .02, .02, .1, 1], ['street screen', 4.6, 20, -1.2, .03, .08, .15, .95], ['sand cart', -2.4, 12, 2.4, .05, .06, .15, 1],
+    ['dew condenser', 20, -8, -1.4, .04, .05, .2, 1], ['dry planter', 4.6, 2, 1.6, .02, .03, .1, 1], ['sand cart', 2.2, -20, -.7, .05, .05, .12, 1.05], ['street screen', -4.8, -14, 1.3, .04, -.08, .15, .9], ['water pump', 20, -34, -1.0, .02, .03, .12, 1.1], ['kitchen range', -5, -42, 1.4, .03, .03, .08, 1],
+    ['sand cart', -4, -52, 1.9, .06, .05, .15, 1], ['dew condenser', -24, -6, 1.2, .05, .04, .2, 1], ['dry planter', 22, 18, .2, .03, .02, .1, 1], ['street screen', 14, 58, 2.4, .04, .08, .15, .95], ['water pump', 9, -64, .4, .03, .02, .1, 1.1], ['sand cart', -14, 60, 1.2, .08, .06, .18, 1]],
+  maw: [['light projector', 7.6, -1, 2.2, .04, .05, .1, 1, 'pit'], ['power core', -52, 24, 1.6, .05, .05, .2, 1.1], ['dead walker', 54, -12, -1.4, .05, -.08, .15, 1.15], ['gyro engine', -7.5, 2, -1, .03, .05, .1, 1, 'pit'], ['sand cart', 8, 54, .6, .05, .04, .12, 1.05], ['sand cart', 42, 34, 2.2, .06, .06, .15, 1], ['data rack', 26, 54, 2.8, .04, .06, .1, 1], ['dead walker', -34, -48, .7, .05, .06, .15, 1.1], ['water pump', -30, 56, 2.6, .03, .02, .1, 1.1]],
+  city: [['light projector', 92, 291, .4, 0, 0, .05, 1, 'garden'], ['light projector', -205, -72, 2.2, 0, 0, .05, 1.1, 'lookout'], ['light projector', -266, 327, -2.0, 0, 0, .05, 1, 'high'], ['gyro engine', 27, -8, -1.4, 0, 0, .05, 1.2, 'well'], ['gyro engine', -26, 10, 1.4, 0, 0, .05, 1.2, 'well'], ['light projector', 6, -27, 0, 0, 0, .05, 1.2, 'well'],
+    ['sky anchor', 44, 289, .5, .04, .05, .1, 1, 'steps'], ['sky anchor', -72, 330, .8, .08, .1, .3, 1.2], ['sky anchor', 104, 160, -1.4, .1, .06, .3, 1.15], ['gyro engine', 160, 188, .3, .05, .04, .2, 1.1], ['data rack', -38, 116, 2.4, .03, .04, .1, 1], ['memory monolith', 52, 128, -1.2, .04, .05, .2, 1.05], ['data rack', -40, 258, 1.6, .03, .04, .1, 1], ['data rack', 62, 236, -1.5, .04, .04, .1, 1],
+    ['memory monolith', 126, 232, 3, .05, .05, .2, 1], ['light projector', 178, 162, -1.5, .03, .03, .1, 1], ['sky anchor', 0, -318, .3, .08, .05, .3, 1.25], ['gyro engine', -30, -172, 1.4, .04, .04, .15, 1.05], ['dead walker', 40, -194, -1.6, .04, .05, .15, 1], ['memory monolith', 40, -286, -1.5, .05, .04, .2, 1.05], ['sky anchor', -156, 78, 2.6, .08, .05, .3, 1.15], ['data rack', -146, 44, -1.5, .03, .04, .1, 1],
+    ['memory monolith', -214, -2, .2, .04, .06, .2, 1.05], ['light projector', 236, -168, .7, .03, .03, .1, 1.1], ['gyro engine', 268, -214, -2.4, .06, .05, .2, 1.15], ['sky anchor', 152, -94, .7, .06, .05, .2, 1], ['dead walker', -256, 62, 0, .05, .05, .15, 1.05], ['gyro engine', -318, 36, 1.6, .06, .04, .2, 1.15], ['sky anchor', -210, 90, -1, .08, .06, .3, 1.2], ['dead walker', 22, 402, -2.4, .06, .08, .2, 1.15],
+    ['relay dish', -26, 436, .7, .05, .06, .2, 1.15], ['coil pylon', 260, 110, -1, .06, .08, .25, 1.2], ['coil pylon', -290, -120, .8, .06, .08, .25, 1.2], ['dead walker', 120, -262, .4, .05, .08, .2, 1.1], ['sand skiff', 210, 240, 1, .1, .1, .3, 1.05], ['street screen', -22, 214, 1.5, .04, .08, .15, 1.1], ['street screen', 22, 168, -1.5, .04, .08, .15, 1.1], ['sand cart', 110, 207, .8, .05, .05, .15, 1.05], ['sand cart', 190, 206, 2.2, .05, .05, .15, 1.05], ['sand cart', -90, 60, 1.2, .06, .05, .15, 1.05], ['sky anchor', -100, -290, 1.9, .08, .05, .3, 1.2]],
+};
 
 function drift(G, x, z, r, yaw) { // sand banked against the windward side, tailing off behind
   const R = r * 1.9, cx = x + S(yaw) * r * .5, cz = z + C(yaw) * r * .5, o = rnd(0, 9);
@@ -284,28 +360,59 @@ function litter(G, x, z, r) {
   for (let i = 0; i < 2; i++) { let a = rnd(0, 6.28), X = x + S(a) * r * .5, Z = z + C(a) * r * .5; const q = []; for (let j = 0; j < 7; j++) { q.push(onSand(X, Z, j < 1 ? .25 : .035 + .06 * S(j * 2.1 + i))); X += S(a) * .75; Z += C(a) * .75; a += rnd(-.7, .7); } G.tube(q, rnd(.035, .065), CABLE, { seg: 5, n: 20 }); }
 }
 
+let SPARK = {};
 const live = new WeakMap(), up = V(0, 1, 0), nrm = V(), qa = new T.Quaternion();
+// [how wide, [[part, what it gives]...]] for every kind, so nothing has to be built just to know it
+const TABLE = {
+  'power core': [1.9, [['Cracked power cell', 'core'], ['Shell plate', 'plate'], ['Coolant coil', 'coolant'], ['Cell wiring', 'cable']]],
+  'dead walker': [1.9, [['Dead eye', 'circuit'], ['Back carapace', 'plate'], ['Walker heart', 'core'], ['Nerve cables', 'cable']]],
+  'coil pylon': [1.25, [['Induction coil', 'core'], ['Emitter head', 'circuit'], ['Snapped arm', 'plate'], ['Hanging cables', 'cable']]],
+  'memory monolith': [1.6, [['Door panel', 'plate'], ['Memory boards', 'circuit'], ['Memory core', 'core'], ['Spilled wiring', 'cable']]],
+  'dew condenser': [1.9, [['Coolant pod', 'coolant'], ['Small coolant pod', 'coolant'], ['Vent cowl', 'plate'], ['Hoses', 'cable']]],
+  'relay dish': [1.8, [['Dish petals', 'plate'], ['Feed horn', 'circuit'], ['Drive cell', 'core'], ['Signal cables', 'cable']]],
+  'data rack': [1.05, [['Logic blades', 'circuit'], ['Power brick', 'core']]],
+  'sand skiff': [1.75, [['Canopy', 'plate'], ['Thruster', 'core'], ['Nose sensor', 'circuit']]],
+  'street screen': [0.95, [['Screen face', 'circuit'], ['Loose wiring', 'cable']]],
+  'light projector': [1.6, [['Great lens', 'lens'], ['Heart lens', 'lens'], ['Alloy hood', 'alloy'], ['Aiming brain', 'circuit']]],
+  'gyro engine': [2, [['Gold gimbal', 'alloy'], ['Inner gimbal', 'alloy'], ['Spin core', 'core'], ['Damper fluid', 'coolant']]],
+  'sky anchor': [1.7, [['Anchor claw', 'alloy'], ['Second claw', 'alloy'], ['Alloy sleeve', 'alloy'], ['Chain cable', 'cable']]],
+  'dry planter': [1.35, [['Sleeping pods', 'seed'], ['Sleeping pods', 'seed'], ['Watering pipe', 'coolant']]],
+  'water pump': [1.55, [['Flywheel', 'plate'], ['Water cylinders', 'coolant'], ['Gauges', 'circuit'], ['Hoses', 'cable']]],
+  'sand cart': [1.45, [['Wheel', 'plate'], ['Cart sides', 'plate'], ['Sealed boxes', 'plate'], ['Rope coil', 'cable']]],
+  'kitchen range': [1.3, [['Oven door', 'plate'], ['Cooker hood', 'plate'], ['Heat control', 'circuit'], ['Range wiring', 'cable']]],
+};
+const kits = {}, none = new T.BufferGeometry(); none.setAttribute('position', new T.Float32BufferAttribute([], 3));
+const kitOf = kind => kits[kind] ??= (() => { const d = KINDS[kind](); d.pop(); const [frame, ...ps] = d; return { frame, ps: ps.map(([name, resource, k]) => { const g = k.geo(), c = V(); g.computeBoundingBox(); g.boundingBox.getCenter(c); g.translate(-c.x, -c.y, -c.z); g.computeBoundingBox(); return { name, resource, g, c }; }) }; })();
+export const kindInfo = () => Object.keys(KINDS).map(k => { const d = KINDS[k](), r = d.pop(); return [k, r, d.slice(1).map(q => [q[0], q[1]])]; });
+const SHOW = 170, PARTS = 62;                          // metres: the carcasses, and the loose parts on them
 export function machines() {
-  seed = 41; const out = new T.Group(), G = new Kit(), kits = {}; out.list = []; out.solids = [];
-  for (const [kind, x, z, yaw, lx, lz, sink, size] of PLACES) {
-    const K = kits[kind] ??= (() => { const d = KINDS[kind](), r = d.pop(), [frame, ...ps] = d; return { frame, r, ps: ps.map(([name, resource, k]) => { const g = k.geo(), c = V(); g.computeBoundingBox(); g.boundingBox.getCenter(c); g.translate(-c.x, -c.y, -c.z); g.computeBoundingBox(); return { name, resource, g, c }; }) }; })();
-    const m = new T.Group(); m.name = kind; m.position.set(x, height(x, z) - sink, z); m.scale.setScalar(size);
-    normalAt(x, z, 1.5, nrm).lerp(up, .4).normalize(); m.quaternion.setFromUnitVectors(up, nrm).multiply(new T.Quaternion().setFromEuler(new T.Euler(lx, yaw, lz, 'YXZ'))); m.updateMatrixWorld(true);
-    m.userData = { machine: kind, parts: K.ps.map(({ name, resource, g, c }) => { const mesh = new T.Mesh(g, skin); mesh.name = name; mesh.position.copy(c); mesh.layers.enable(1); m.add(mesh); return { name, resource, mesh, stripped: false }; }) };
-    G.merge(K.frame, m.matrixWorld); drift(G, x, z, K.r * size, 2.5 + rnd(-.5, .5)); litter(G, x, z, K.r * size);
-    out.add(m); out.list.push(m); out.solids.push({ x, z, r: K.r * size }); live.set(m, out);
-  }
-  for (const [i, j] of LINKS) { const a = PLACES[i], b = PLACES[j], n = 12; for (let c = 0; c < 2; c++) { const f = rnd(0, 6), w = rnd(.5, 1.1); G.tube(Array.from({ length: n + 1 }, (_, k) => { const t = k / n, s = S(t * PI) * S(t * 7 + f) * w; return onSand(lerp(a[1], b[1], t) + s * (b[2] - a[2]) * .12 + c * .2, lerp(a[2], b[2], t) - s * (b[1] - a[1]) * .12, .03 + .07 * S(t * 17 + f)); }), .06 + c * .02, CABLE, { seg: 5, n: 60 }); } }
-  out.frames = new T.Mesh(G.geo(), skin); out.frames.name = 'frames'; out.frames.layers.enable(1); out.add(out.frames);
+  const out = new T.Group(); out.list = []; out.solids = []; out.sites = [];
+  for (const [place, L] of Object.entries(MACHINES)) { const A = AREAS[place];
+    for (const [kind, r, f, turn, lx, lz, sink, size, lift = 0] of L) {
+      const [x, z] = inArea(A, r, f), [R, parts] = TABLE[kind], m = new T.Group(); m.name = kind; m.position.set(x, (lift === 'pit' ? pitGround(x, z) : typeof lift === 'string' ? TOPS[lift] : height(x, z) + lift) - sink, z); m.scale.setScalar(size);
+      (lift ? nrm.copy(up) : normalAt(x, z, 1.5, nrm)).lerp(up, .4).normalize(); m.quaternion.setFromUnitVectors(up, nrm).multiply(new T.Quaternion().setFromEuler(new T.Euler(lx, A[2] + turn, lz, 'YXZ'))); m.updateMatrixWorld(true);
+      m.userData = { machine: kind, r: R * size, lift, parts: parts.map(([name, resource]) => { const mesh = new T.Mesh(none, skin); mesh.name = name; mesh.visible = false; mesh.layers.enable(1); m.add(mesh); return { name, resource, mesh, stripped: false }; }) };
+      let s = out.sites.find(q => q.place === place && Math.hypot(q.x - x, q.z - z) < 55); if (!s) { s = { place, x, z, n: 0, list: [], box: new T.Group(), kit: null, done: false }; out.sites.push(s); } s.list.push(m); s.box.add(m);
+      out.list.push(m); out.solids.push({ x, z, r: R * size }); live.set(m, out);
+    } }
+  // one small piece of work per frame: a kind of machine, then one carcass, then the finished mesh
+  const build = s => {
+    const m = s.list[s.n]; if (m && !kits[m.name]) { const k = seed; seed = 41 + m.name.length * 977; kitOf(m.name); seed = k; return; }
+    if (m) { const K = kitOf(m.name), { x, z } = m.position; s.kit ??= new Kit(); s.n++; seed = 1000 + Math.round(Math.abs(x * 31 + z * 17)); s.kit.merge(K.frame, m.matrixWorld); if (!m.userData.lift) { drift(s.kit, x, z, m.userData.r, 2.5 + rnd(-.5, .5)); litter(s.kit, x, z, m.userData.r); } K.ps.forEach(({ g, c }, i) => { const p = m.userData.parts[i]; p.mesh.geometry = g; if (!p.stripped) { p.mesh.position.copy(c); p.mesh.visible = true; } }); return; }
+    const f = new T.Mesh(s.kit.geo(), skin); f.layers.enable(1); s.box.add(f); s.kit = null; s.done = true; };
+  let beat = 0; out.src = [];
+  out.near = p => { let best = null, bd = SHOW + 60; for (const s of out.sites) { const d = Math.hypot(s.x - p.x, s.z - p.z), on = d < SHOW; if (on !== (s.box.parent === out)) on ? out.add(s.box) : out.remove(s.box); if (!s.done && d < bd) { bd = d; best = s; } if (on) for (const m of s.list) m.visible = Math.hypot(m.position.x - p.x, m.position.z - p.z) < PARTS; }
+    if (best) build(best); if (!(beat++ % 40)) out.src = out.list.filter((m, i) => SPARK[m.name] && i % 3 === 0 && Math.hypot(m.position.x - p.x, m.position.z - p.z) < 110).slice(0, 7).map(m => m.localToWorld(V(...SPARK[m.name]))); };
+  out.busy = () => out.sites.some(s => s.box.parent === out && !s.done);
 
   // sparks from a few torn wires
   const NS = 28, sp = new T.InstancedMesh(new T.TetrahedronGeometry(1), mat('void main(){ put(mix(vec3(.55,.95,1.),vec3(1.,.93,.62),vP.x),vec3(0.),vZ,.5,0.); }'), NS), O = new T.Object3D();
   { const n = sp.geometry.attributes.position.count; sp.geometry.setAttribute('aP', new T.Float32BufferAttribute(new Float32Array(n * 4).fill(1), 4)); sp.geometry.setAttribute('aId', new T.Float32BufferAttribute(new Float32Array(n), 1)); } sp.frustumCulled = false; out.add(sp);
-  const src = [[0, .9, 1.3, 1.1], [1, .3, 2.4, .8], [4, .95, 3.8, .1], [3, .3, 1.6, .4], [15, .3, 2.6, .5], [17, .9, 1.2, .8], [19, .5, 3.9, .4]].map(([i, ...p]) => out.list[i].localToWorld(V(...p)));
+  SPARK = { 'power core': [.9, 1.3, 1.1], 'memory monolith': [.3, 2.4, .8], 'coil pylon': [.95, 3.8, .1], 'relay dish': [.3, 1.6, .4], 'data rack': [.3, 2.6, .5], 'sand skiff': [.9, 1.2, .8], 'street screen': [.5, 3.9, .4], 'gyro engine': [1.5, 1.4, .5], 'water pump': [-.4, 2.2, .6] };
   out.falling = []; let last = null;
   out.update = t => {
     const dt = last === null ? 0 : Math.min(.05, Math.max(0, t - last)); last = t;
-    for (let i = 0; i < NS; i++) { const e = i % src.length, beat = t * .45 + e * .37, k = Math.floor(beat), a = (beat - k) / .45, h = q => { const s = S(k * 127.1 + i * 311.7 + q * 74.7) * 43758.5; return s - Math.floor(s); }, on = a < .55 && h(9 - i) < .75 && Math.floor(h(5) * 1.4) === 0; O.position.copy(src[e]); if (on) { O.position.x += (h(1) - .5) * 3 * a; O.position.z += (h(2) - .5) * 3 * a; O.position.y += h(3) * 2.4 * a - 5 * a * a; } O.scale.setScalar(on ? .035 * (1 - a / .55) : 0); O.rotation.set(i, a * 9, 0); O.updateMatrix(); sp.setMatrixAt(i, O.matrix); } sp.instanceMatrix.needsUpdate = true;
+    const src = out.src; sp.visible = src.length > 0; if (src.length) for (let i = 0; i < NS; i++) { const e = i % src.length, beat = t * .45 + e * .37, k = Math.floor(beat), a = (beat - k) / .45, h = q => { const s = S(k * 127.1 + i * 311.7 + q * 74.7) * 43758.5; return s - Math.floor(s); }, on = a < .55 && h(9 - i) < .75 && Math.floor(h(5) * 1.4) === 0; O.position.copy(src[e]); if (on) { O.position.x += (h(1) - .5) * 3 * a; O.position.z += (h(2) - .5) * 3 * a; O.position.y += h(3) * 2.4 * a - 5 * a * a; } O.scale.setScalar(on ? .035 * (1 - a / .55) : 0); O.rotation.set(i, a * 9, 0); O.updateMatrix(); sp.setMatrixAt(i, O.matrix); } sp.instanceMatrix.needsUpdate = true;
     for (let i = out.falling.length; i--;) { const f = out.falling[i], p = f.mesh.position; f.t += dt; f.v.y -= 11 * dt; p.addScaledVector(f.v, dt); f.mesh.quaternion.premultiply(qa.setFromAxisAngle(f.axis, f.spin * dt)); const g = height(p.x, p.z) + f.rest, near = cl(1 - (p.y - g) / 1.0);
       f.mesh.quaternion.slerp(f.q, 1 - Math.exp(-dt * (2 + 12 * near))); if (p.y <= g) { p.y = g; f.spin *= .3; f.v.x *= .45; f.v.z *= .45; f.v.y = f.v.y < -1.5 ? -f.v.y * .22 : 0; }
       if (f.t > 2.2 || (f.t > .8 && p.y - g < .01 && Math.abs(f.v.y) < .2 && f.mesh.quaternion.angleTo(f.q) < .01)) { p.y = g; f.mesh.quaternion.copy(f.q); out.falling.splice(i, 1); } }
