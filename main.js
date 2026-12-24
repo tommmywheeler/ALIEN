@@ -8,6 +8,7 @@ import { machines, strip } from './machines.js';
 import { makeGame } from './game.js';
 import { WORLD_R, PLACES } from './sites.js';
 import * as Hud from './hud.js'; import * as Loot from './loot.js'; import * as Wild from './wild.js'; import * as Buggy from './buggy.js';
+import { makePad } from './pad.js';
 import { mothership } from './mothership.js';
 import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js';
 
@@ -51,7 +52,7 @@ function dev(on, here) {
   else { G.mode = 'play'; if (here) { me.p.set(fly.x, G.ground(fly.x, fly.z), fly.z); me.v.set(0, 0, 0); } }
 }
 function flight(dt) {
-  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy[1], r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0], u = (keys.KeyE || keys.Space ? 1 : 0) - (keys.KeyQ ? 1 : 0), v = pace * (keys.ShiftLeft || keys.ShiftRight ? 4 : 1) * dt, c = Math.cos(me.pit);
+  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy[1] - G.pad.y, r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0] + G.pad.x, u = (keys.KeyE || keys.Space ? 1 : 0) - (keys.KeyQ ? 1 : 0), v = pace * (keys.ShiftLeft || keys.ShiftRight ? 4 : 1) * dt, c = Math.cos(me.pit);
   fly.x += (-Math.sin(me.yaw) * c * f + Math.cos(me.yaw) * r) * v; fly.z += (-Math.cos(me.yaw) * c * f - Math.sin(me.yaw) * r) * v; fly.y += (Math.sin(me.pit) * f + u) * v; fly.y = Math.max(fly.y, height(fly.x, fly.z) + .4); const d = Math.hypot(fly.x, fly.z); if (d > 6000) { fly.x *= 6000 / d; fly.z *= 6000 / d; }
 }
 const COMMANDS = {
@@ -83,7 +84,7 @@ $('use').addEventListener('pointerdown', () => keys.KeyE = 1); for (const n of [
 { const pad = $('pad'), kn = $('knob'); const mv = e => { const r = pad.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.max(1, Math.hypot(x, y)); joy[0] = x / l; joy[1] = y / l; kn.style.transform = `translate(${joy[0] * 34}px,${joy[1] * 34}px)`; }; let on = 0; pad.addEventListener('pointerdown', e => { on = 1; pad.setPointerCapture(e.pointerId); mv(e); }); pad.addEventListener('pointermove', e => on && mv(e)); for (const n of ['pointerup', 'pointercancel']) pad.addEventListener(n, () => { on = 0; joy[0] = joy[1] = 0; kn.style.transform = ''; }); }
 
 function walk(dt) {
-  let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0], z = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy[1]; const l = Math.hypot(x, z), sp = (keys.ShiftLeft || keys.ShiftRight ? 10.5 : 5) * (G.input.aim ? .55 : 1); if (l > 1) { x /= l; z /= l; }
+  let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0] + G.pad.x, z = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy[1] + G.pad.y; const l = Math.hypot(x, z), sp = (keys.ShiftLeft || keys.ShiftRight ? 10.5 : 5) * (G.input.aim ? .55 : 1); if (l > 1) { x /= l; z /= l; }
   const c = Math.cos(me.yaw), s = Math.sin(me.yaw), k = 1 - Math.exp(-dt * (me.g ? 11 : 2.5)); me.v.x += ((x * c + z * s) * sp - me.v.x) * k; me.v.z += ((z * c - x * s) * sp - me.v.z) * k; me.v.y -= 15 * dt; const ox = me.p.x, oz = me.p.z; me.p.addScaledVector(me.v, dt);
   for (const o of solidsNear(me.p.x, me.p.z)) { const dx = me.p.x - o.x, dz = me.p.z - o.z, r = o.r + .4, d = Math.hypot(dx, dz); if (d < r && d > .001) { me.p.x = o.x + dx / d * r; me.p.z = o.z + dz / d * r; } }
   const ok = (a, b) => craft.free(a, b) && !G.blocks.some(f => f(a, b, me.p.y)); if (!ok(me.p.x, me.p.z)) { if (ok(me.p.x, oz)) me.p.z = oz; else if (ok(ox, me.p.z)) me.p.x = ox; else if (ok(ox, oz)) { me.p.x = ox; me.p.z = oz; } }
@@ -100,7 +101,9 @@ cv.addEventListener('pointerdown', () => held = true); for (const n of ['pointer
 
 /* ---- one frame ---- */
 const at = new T.Vector3(), eye = new T.Vector3();
+const pollPad = makePad(G, { press, turn });
 function step(dt) {
+  pollPad(dt);
   const paused = G.mode === 'menu' || !$('title').hidden; if (paused) { hud.update(0); return; }
   U.uTime.value += dt; craft.update(U.uTime.value); const live = !S.opening; great.update(dt); if (relight && (relight -= dt) <= 0) { relight = 0; shadowsDirty(); }
   if (S.opening) openingStep(dt); else if (live && !G.dead && G.mode !== 'cut') { if (G.mode === 'fly') flight(dt); else if (G.mount) G.mount.drive(dt); else walk(dt); }
