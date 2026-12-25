@@ -1,0 +1,90 @@
+// The shapes of everything you can build to ride: the Sand Eater, the hover bike, the jet, the spider walker and one unicycle.
+// All of them face -z, stand on y = 0 and are measured in metres. Built with the same kit and paint as the base.
+import * as T from 'three';
+import { kit, skin, CER, DARK, GLOW, FAB, CABLE, METAL, PAD, BONE, GREY, ORANGE, MID, CYAN, WARM, RED } from './basemodels.js';
+import { Kit, M4, bigSkin, SHELL, DARK as OLD, GLOW as LAMP, GOLD, AMBER, CYAN as TEAL } from './machines.js';
+
+const { sin: S, cos: C, PI } = Math;
+export function solid(o, mat = skin) { // flat-shaded mesh from what the kit gives back
+  const n = o.i.length, N = new Float32Array(n * 3), P = o.p; for (let v = 0; v < n; v += 3) { const q = v * 3, ax = P[q + 3] - P[q], ay = P[q + 4] - P[q + 1], az = P[q + 5] - P[q + 2], bx = P[q + 6] - P[q], by = P[q + 7] - P[q + 1], bz = P[q + 8] - P[q + 2]; const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z) || 1; for (let e = 0; e < 9; e += 3) { N[q + e] = x / l; N[q + e + 1] = y / l; N[q + e + 2] = z / l; } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('aP', new T.Float32BufferAttribute(o.a, 4)); g.setAttribute('aId', new T.Float32BufferAttribute(o.i, 1)); const m = new T.Mesh(g, mat); m.layers.enable(1); return m;
+}
+const side = (G, f) => G.at(M4(0, 0, 0, 0, PI / 2, 0), f);           // inside f, x runs forward and z runs to the left
+const both = f => { f(-1); f(1); }, make = f => solid(kit(f));
+
+/* ---------- Sand Eater: a tracked digger whose drum eats the sand and whose chimney blows it away ---------- */
+export function digger() {
+  const g = new T.Group(); g.add(make(G => {
+    both(s => { side(G, () => { G.slab([[-2.0, .30], [-1.6, 0], [1.5, 0], [2.0, .38], [1.75, .92], [-1.75, .92]], s * .95, s * 1.62, DARK); G.slab([[-1.62, .30], [-1.4, .18], [1.35, .18], [1.62, .42], [1.5, .74], [-1.5, .74]], s * 1.60, s * 1.68, CER, ORANGE); }); for (let i = 0; i < 5; i++) G.cyl([s * 1.66, .44, -1.15 + i * .58], [s * 1.74, .44, -1.15 + i * .58], .20, METAL, 0, { seg: 10 }); for (let i = 0; i < 13; i++) { G.bx([s * 1.285, .945, -1.6 + i * .27], [.36, .035, .06], METAL); G.bx([s * 1.285, .0, -1.45 + i * .25], [.36, .03, .05], METAL); } });
+    G.bx([0, .82, .1], [.98, .26, 1.75], CER, 0, { ch: .3 }); side(G, () => G.slab([[-1.9, 1.05], [.2, 1.05], [.05, 1.75], [-1.55, 1.75], [-1.9, 1.45]], -.92, .92, CER, 0, { b: .05 })); for (let i = 0; i < 5; i++) G.bx([0, 1.25 + i * .09, 1.93], [.62, .022, .03], DARK);
+    side(G, () => { G.slab([[.15, 1.05], [1.45, 1.05], [1.62, 1.35], [1.15, 2.55], [.10, 2.62]], -.72, .30, CER, ORANGE, { b: .05 }); G.slab([[.95, 1.42], [1.56, 1.42], [1.14, 2.42], [.30, 2.46], [.30, 1.42]], -.745, .325, DARK); G.slab([[.98, 1.50], [1.50, 1.50], [1.12, 2.34], [.42, 2.38], [.42, 1.50]], -.755, .335, GLOW, CYAN); }); G.bx([-.2, 2.68, -.62], [.62, .06, .62], CER, 0, { ch: .3 }); both(s => G.cyl([-.2 + s * .4, 2.60, -1.22], [-.2 + s * .4, 2.60, -1.32], .11, GLOW, WARM, { seg: 10 })); G.cyl([.25, 2.72, -.2], [.25, 2.92, -.2], .09, GLOW, WARM, { seg: 8 });
+    // arms down to the drum, its hood, and the chimney that throws the sand
+    both(s => { G.bx([s * 1.35, .95, -2.15], [.10, .13, .62], CER, ORANGE); G.cyl([s * 1.35, .62, -2.72], [s * 1.35, 1.0, -1.7], .06, METAL, 0, { seg: 8 }); G.cyl([s * 1.46, .58, -2.75], [s * 1.34, .58, -2.75], .34, CER, 0, { seg: 14 }); }); side(G, () => G.slab([[2.0, .95], [2.2, 1.28], [2.85, 1.34], [3.25, 1.05], [3.15, 1.0], [2.8, 1.22], [2.25, 1.16], [2.1, .90]], -1.3, 1.3, CER, MID));
+    G.tube([[.55, 1.2, -1.95], [.62, 1.9, -1.35], [.66, 2.6, -.6], [.72, 3.25, .2], [1.15, 3.55, .55], [1.75, 3.50, .65]], .24, CER, { seg: 12, id: 3.1, w: ORANGE, n: 26 }); G.cyl([1.72, 3.50, .645], [2.15, 3.38, .70], .25, DARK, 0, { seg: 12, r1: .36 }); for (const [y, z] of [[1.55, -1.65], [2.35, -.9], [3.0, -.12]]) G.cyl([.58 + (y - 1.5) * .06, y, z], [.60 + (y - 1.5) * .06, y + .10, z + .09], .27, DARK, 0, { seg: 12 });
+    G.cyl([-.55, 1.7, 1.0], [-.55, 2.35, 1.05], .09, METAL, 0, { seg: 8 }); G.wire([[.4, 1.7, 1.2], [.75, 1.95, .8], [.7, 2.3, -.2]], .035, 1);
+  }));
+  const drum = make(G => { G.cyl([-1.26, 0, 0], [1.26, 0, 0], .30, DARK, 0, { seg: 12 }); for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) { const a = i * PI / 3 + j * .28, x = -1.12 + j * .32; G.at(M4(x, C(a) * .42, S(a) * .42, a, 0, 0), () => { G.bx([0, .03, 0], [.13, .12, .035], j % 2 ? METAL : CER, ORANGE); G.bx([0, .14, .06], [.12, .03, .07], METAL); }); } }); drum.position.set(0, .60, -2.75); g.add(drum);
+  return { g, drum, beam: [-.2, 2.6, -1.3] };
+}
+
+/* ---------- hover bike ---------- */
+export function bike() {
+  const g = new T.Group(), pads = []; g.add(make(G => {
+    side(G, () => { G.slab([[-1.15, .30], [-.55, .12], [.75, .10], [1.75, .34], [1.95, .46], [1.0, .66], [.35, .78], [-.25, .60], [-.95, .74], [-1.35, .62]], -.17, .17, CER, 0, { b: .05 }); G.slab([[.20, .68], [1.05, .60], [1.50, .50], [1.20, .84], [.55, 1.02]], -.13, .13, CER, ORANGE, { b: .04 }); G.slab([[-.95, .72], [-.20, .60], [-.05, .66], [-.55, .80], [-1.05, .86]], -.15, .15, PAD); G.slab([[-1.40, .62], [-1.0, .74], [-1.55, 1.12], [-1.72, 1.08]], -.035, .035, CER, ORANGE); G.slab([[-.55, .20], [.70, .18], [.60, .34], [-.50, .36]], -.195, .195, DARK); G.slab([[-.40, .245], [.60, .225], [.56, .285], [-.38, .305]], -.203, .203, GLOW, CYAN); });
+    both(s => { G.cyl([s * .10, .98, -.55], [s * .42, 1.04, -.42], .022, METAL, 0, { seg: 6 }); G.cyl([s * .30, 1.02, -.47], [s * .44, 1.045, -.41], .034, PAD, 0, { seg: 8 }); G.bx([s * .30, .30, .12], [.13, .02, .09], METAL); G.cyl([s * .19, .44, 1.15], [s * .19, .44, 1.62], .085, DARK, 0, { seg: 10, r1: .11 }); G.cyl([s * .19, .44, 1.60], [s * .19, .44, 1.64], .085, GLOW, CYAN, { seg: 10 }); G.tube([[s * .12, .38, -1.5], [s * .30, .28, -1.75], [s * .30, .20, -2.0]], .035, METAL, { seg: 6, n: 8 }); });
+    G.cyl([0, .60, -1.88], [0, .56, -1.98], .10, GLOW, WARM, { seg: 10 }); G.at(M4(0, 1.02, -.62, -.6, 0, 0), () => { G.bx([0, 0, 0], [.13, .09, .02], DARK); G.bx([0, 0, .022], [.10, .065, .004], GLOW, CYAN); });
+  }));
+  for (const [x, z, r] of [[0, -1.55, .46], [0, 1.0, .50]]) { const m = make(G => { G.at(M4(0, 0, 0, PI / 2, 0, 0), () => { const ring = R => Array.from({ length: 18 }, (_, i) => [C(i / 18 * 2 * PI) * R, S(i / 18 * 2 * PI) * R]); G.ring(ring(r), ring(r * .80), -.07, .07, CER, 0); G.ring(ring(r * .79), ring(r * .70), -.03, .085, GLOW, CYAN); for (let i = 0; i < 4; i++) { const a = i * PI / 2; G.bx([C(a) * r * .4, S(a) * r * .4, 0], [i % 2 ? .03 : r * .36, i % 2 ? r * .36 : .03, .02], DARK); } }); }); m.position.set(x, .16, z); g.add(m); pads.push(m); }
+  return { g, pads };
+}
+
+/* ---------- jet ---------- */
+export function jet() {
+  const g = new T.Group(); g.add(make(G => {
+    const Y = 1.55, body = [[-5.6, .06, .05], [-4.9, .26, .22], [-3.7, .50, .46], [-2.0, .68, .66], [.4, .78, .72], [2.4, .74, .66], [3.8, .60, .52]]; for (let i = 0; i + 1 < body.length; i++) { const [a, r, h] = body[i], [b, q, k] = body[i + 1]; G.at(M4(0, Y, 0, 0, 0, 0, [1, h / r, 1]), () => G.cyl([0, 0, a], [0, 0, b], r, CER, i === 0 || i === 3 ? ORANGE : 0, { seg: 14, r1: q, cap: 0 })); }
+    // canopy, spine and intakes
+    G.at(M4(0, Y + .48, -2.35, 0, 0, 0, [1, .82, 1]), () => { const R = [[-1.45, .06], [-.95, .33], [-.2, .44], [.6, .40], [1.35, .16]]; for (let i = 0; i + 1 < R.length; i++) G.cyl([0, 0, R[i][0]], [0, 0, R[i + 1][0]], R[i][1], i === 3 ? CER : GLOW, i === 3 ? 0 : CYAN, { seg: 12, r1: R[i + 1][1], cap: 0 }); }); for (const z of [-3.05, -2.45, -1.75]) G.at(M4(0, Y + .48, z, 0, 0, 0, [1, .82, 1]), () => G.cyl([0, 0, -.03], [0, 0, .03], z < -3 ? .30 : z < -2 ? .435 : .415, DARK, 0, { seg: 12, cap: 0 })); G.bx([0, Y + .70, .9], [.16, .16, 1.9], CER, 0, { ch: .4 });
+    both(s => { G.bx([s * .84, Y - .02, -.7], [.24, .34, .95], CER, 0, { ch: .25 }); G.bx([s * .84, Y - .02, -1.66], [.19, .28, .02], DARK);
+      const flat = f => G.at(M4(0, 0, 0, -PI / 2, 0, 0), f);          // x across, y forward, z up
+      flat(() => { const w = P => s > 0 ? P : P.map(([x, y]) => [-x, y]).reverse(); G.slab(w([[.7, 1.5], [1.4, .9], [4.9, -1.9], [4.9, -2.7], [.7, -2.9]]), Y - .10, Y + .05, CER, 0, { b: .04 }); G.slab(w([[3.9, -1.10], [4.92, -1.90], [4.92, -2.72], [3.9, -2.70]]), Y - .115, Y + .065, CER, ORANGE, { b: .03 }); G.slab(w([[1.3, -2.45], [3.7, -2.25], [3.7, -2.62], [1.3, -2.75]]), Y - .03, Y + .075, DARK, 0, { b: .02 }); G.slab(w([[.5, -2.7], [2.2, -3.9], [2.2, -4.5], [.4, -4.1]]), Y + .02, Y + .12, CER, MID, { b: .03 }); });
+      G.at(M4(s * .55, Y + .4, 0, 0, 0, -s * .28), () => side(G, () => { G.slab([[-2.2, 0], [-4.0, 0], [-4.75, 1.75], [-4.15, 1.80]], -.05, .05, CER, 0, { b: .02 }); G.slab([[-3.92, 1.10], [-4.36, 1.10], [-4.76, 1.76], [-4.14, 1.81]], -.056, .056, CER, ORANGE); }));
+      G.cyl([s * .36, Y, 3.5], [s * .36, Y, 4.35], .36, DARK, 0, { seg: 14, r1: .30 }); for (let i = 0; i < 3; i++) G.cyl([s * .36, Y, 3.7 + i * .2], [s * .36, Y, 3.76 + i * .2], .375 - i * .015, METAL, 0, { seg: 14 }); G.cyl([s * .36, Y, 4.30], [s * .36, Y, 4.36], .25, GLOW, WARM, { seg: 14 });
+      G.cyl([s * 4.92, Y - .02, .9], [s * 4.92, Y - .02, 2.75], .075, CER, 0, { seg: 8 }); G.cyl([s * 4.92, Y - .02, .82], [s * 4.92, Y - .02, .92], .06, GLOW, s > 0 ? CYAN : RED, { seg: 8 });
+      G.cyl([s * 1.25, Y - .1, .9], [s * 1.45, .36, 1.05], .07, METAL, 0, { seg: 8 }); G.cyl([s * 1.36, .34, 1.05], [s * 1.60, .34, 1.05], .34, PAD, 0, { seg: 14 }); G.cyl([s * 1.35, .34, 1.05], [s * 1.62, .34, 1.05], .16, CER, ORANGE, { seg: 10 }); });
+    G.cyl([0, Y - .4, -3.0], [0, .30, -3.15], .06, METAL, 0, { seg: 8 }); both(s => G.cyl([s * .06, .27, -3.15], [s * .19, .27, -3.15], .27, PAD, 0, { seg: 12 }));
+  }));
+  const guns = make(G => both(s => { G.bx([s * 2.35, 1.30, .35], [.15, .15, .62], DARK, 0, { ch: .3 }); G.bx([s * 2.35, 1.45, .55], [.05, .10, .4], CER); for (const o of [-.06, .06]) { G.cyl([s * 2.35 + o, 1.28, -.25], [s * 2.35 + o, 1.28, -1.35], .035, METAL, 0, { seg: 8 }); G.cyl([s * 2.35 + o, 1.28, -1.20], [s * 2.35 + o, 1.28, -1.42], .05, DARK, 0, { seg: 8 }); } G.bx([s * 2.35, 1.30, .98], [.10, .09, .02], GLOW, WARM); }));
+  const one = (G, x, y, z) => { G.cyl([x, y, z - .55], [x, y, z - .25], .05, CER, ORANGE, { seg: 10, r1: .15 }); G.cyl([x, y, z - .25], [x, y, z + .35], .15, DARK, 0, { seg: 10 }); G.cyl([x, y, z + .35], [x, y, z + .62], .15, DARK, 0, { seg: 10, r1: .06 }); for (let i = 0; i < 2; i++) G.bx([x, y, z + .60], [i ? .17 : .015, i ? .015 : .17, .10], CER, ORANGE); G.cyl([x, y, z - .10], [x, y, z - .04], .156, GLOW, WARM, { seg: 10 }); };
+  const bombs = make(G => both(s => { for (const x of [1.9, 2.7]) { one(G, s * x, 1.16, .55); G.bx([s * x, 1.38, .55], [.04, .09, .3], CER); } })), bomb = make(G => one(G, 0, 0, 0)); g.add(guns, bombs);
+  const flame = make(G => both(s => { G.cyl([s * .36, 1.55, 0], [s * .36, 1.55, 1], .24, GLOW, WARM, { seg: 10, r1: .02 }); G.cyl([s * .36, 1.55, 0], [s * .36, 1.55, .55], .15, GLOW, CYAN, { seg: 8, r1: .02 }); })); flame.position.z = 4.3; flame.layers.disable(1); g.add(flame);
+  return { g, guns, bombs, bomb, flame };
+}
+
+/* ---------- spider walker: made from the old people's drawings, so it looks like theirs ---------- */
+export const LEG = [2.5, 3.5];
+export function walker() {
+  const g = new T.Group(), K = new Kit(); K.lathe([[0, -.62], [.55, -.60], [1.15, -.35], [1.42, 0], [1.36, .32], [1.0, .62], [.85, .66]], SHELL, 20); K.ring([0, .02, 0], 1.43, .09, [PI / 2, 0, 0], GOLD, 40); K.ball([0, .62, -.05], [.98, .72, 1.02], LAMP, 18, 12, { w: TEAL }); for (let i = 0; i < 5; i++) { const a = -PI / 2 + (i - 2) * .62; K.tube([[C(a) * 1.0, .55, S(a) * 1.04], [C(a) * .78, 1.10, S(a) * .82], [0, 1.40, .05]], .055, GOLD, { seg: 6, n: 10 }); } K.tube([[-1.02, .55, .3], [-.8, 1.1, .5], [0, 1.4, .5], [.8, 1.1, .5], [1.02, .55, .3]], .07, SHELL, { seg: 6, n: 16 });
+  K.ball([0, .22, 1.65], [.95, .72, 1.05], SHELL, 16, 11); K.ring([0, .22, 1.25], .80, .06, [0, 0, 0], GOLD, 26); for (let i = 0; i < 3; i++) K.ball([0, .92 - i * .10, 1.45 + i * .45], .12 - i * .02, LAMP, 8, 6, { w: AMBER }); for (const s of [-1, 1]) { K.ball([s * .42, -.05, -1.36], .17, LAMP, 10, 8, { w: AMBER }); K.ball([s * .75, .08, -1.18], .11, LAMP, 8, 6, { w: AMBER }); K.tube([[s * .30, -.35, -1.15], [s * .42, -.62, -1.55], [s * .16, -.85, -1.75]], t => .10 - .07 * t, GOLD, { seg: 6, n: 8 }); K.cable([s * .5, .5, .9], [s * .9, .1, 1.7], .15, .035); }
+  const m = new T.Mesh(K.geo(), bigSkin); m.layers.enable(1); g.add(m);
+  const bone = (r0, r1, k) => { const q = new Kit(); q.lathe([[0, 0], [r0 * 1.25, 0], [r0 * 1.35, .04], [r0, .10], [(r0 + r1) * .62, .5], [r1, .93], [r1 * 1.3, .97], [0, 1]], k, 9); q.tube([[r0 * .9, .12, 0], [r0 * 1.05, .5, 0], [r1 * 1.0, .9, 0]], .018, LAMP, { seg: 4, n: 5, w: TEAL }); return q.geo(); }, a = bone(.17, .13, SHELL), b = bone(.13, .035, GOLD), legs = Array.from({ length: 8 }, () => [a, b].map(q => { const l = new T.Mesh(q, bigSkin); l.layers.enable(1); l.frustumCulled = false; return l; }));
+  return { g, legs };
+}
+
+/* ---------- the unicycle ---------- */
+export function unicycle() {
+  const g = new T.Group(), wheel = make(G => { G.at(M4(0, 0, 0, 0, PI / 2, 0), () => { const R = r => Array.from({ length: 28 }, (_, i) => [C(i / 28 * 2 * PI) * r, S(i / 28 * 2 * PI) * r]); G.ring(R(.42), R(.355), -.035, .035, PAD); G.ring(R(.355), R(.335), -.022, .022, CER, ORANGE); }); for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI; G.cyl([(i % 2 ? .035 : -.035), C(a) * .04, S(a) * .04], [0, C(a) * .34, S(a) * .34], .006, METAL, 0, { seg: 4, cap: 0 }); } G.cyl([-.07, 0, 0], [.07, 0, 0], .045, METAL, 0, { seg: 10 }); for (const s of [-1, 1]) { G.bx([s * .095, s * .075, 0], [.012, .085, .016], METAL); G.bx([s * .15, s * .155, 0], [.05, .014, .042], DARK); G.bx([s * .15, s * .155, 0], [.052, .006, .044], CER, ORANGE); } }); wheel.position.y = .42;
+  const top = make(G => { for (const s of [-1, 1]) G.tube([[s * .075, .42, 0], [s * .075, .80, 0], [s * .03, .90, 0], [0, .93, 0]], .018, CER, { seg: 7, n: 12, id: 2.2, w: ORANGE }); G.cyl([0, .90, 0], [0, 1.22, .01], .02, METAL, 0, { seg: 8 }); G.cyl([0, .92, 0], [0, .97, 0], .032, DARK, 0, { seg: 8 }); G.at(M4(0, 1.25, 0, 0, PI / 2, 0), () => G.slab([[-.21, .03], [-.10, -.015], [.10, -.015], [.22, .055], [.19, .075], [.06, .035], [-.08, .035], [-.19, .07]], -.075, .075, PAD, 0, { b: .02 })); G.cyl([0, 1.24, .19], [0, 1.24, .20], .025, GLOW, RED, { seg: 8 }); });
+  g.add(wheel, top); return { g, wheel };
+}
+
+/* ---------- blueprints, toolboxes and marker pegs ---------- */
+export function papers(G, PAPERS, BOXES) {
+  const root = new T.Group(), Y = (x, z) => G.ground(x, z, G.landY(x, z) + 1.2), sheet = () => make(K => { K.at(M4(0, 0, 0, 0, 0, 0), () => { K.slab([[-.42, -.30], [.42, -.30], [.42, .30], [-.42, .30]], -.012, .012, GLOW, CYAN); K.slab([[-.36, -.24], [.36, -.24], [.36, .24], [-.36, .24]], .012, .018, DARK); for (const [a, b, w, h] of [[-.05, .02, .24, .012], [-.05, .10, .16, .012], [.02, -.10, .20, .012], [.14, .02, .012, .14], [-.22, -.02, .012, .16]]) K.bx([a, b, .021], [w, h, .004], GLOW, CYAN); K.cyl([-.44, .31, 0], [.44, .31, 0], .035, CER, ORANGE, { seg: 8 }); K.cyl([-.44, -.31, 0], [.44, -.31, 0], .035, CER, ORANGE, { seg: 8 }); }); });
+  const stand = K => { K.cyl([0, -.5, 0], [0, .16, 0], .30, CER, 0, { seg: 10, r1: .22 }); K.cyl([0, .16, 0], [0, .20, 0], .20, GLOW, CYAN, { seg: 12 }); };
+  const S1 = PAPERS.map(q => { const g = new T.Group(), s = sheet(), b = make(stand); s.position.y = 1.15; g.add(b, s); g.position.set(q.x, Y(q.x, q.z), q.z); root.add(g); return { g, s, q }; });
+  const lid = () => make(K => { K.bx([0, .05, -.17], [.36, .055, .18], CER, ORANGE, { ch: .3 }); K.cyl([-.13, .15, -.17], [.13, .15, -.17], .02, METAL, 0, { seg: 6 }); for (const s of [-1, 1]) K.cyl([s * .13, .09, -.17], [s * .13, .15, -.17], .018, METAL, 0, { seg: 6 }); }), box = () => make(K => { K.bx([0, .17, 0], [.36, .17, .18], CER, ORANGE, { ch: .15 }); K.bx([0, .20, .185], [.05, .05, .012], GLOW, WARM); K.bx([0, .345, 0], [.32, .012, .14], DARK); K.cyl([-.22, .36, .02], [.14, .38, -.03], .018, METAL, 0, { seg: 6 }); K.bx([.17, .38, -.03], [.045, .03, .03], METAL); K.cyl([-.15, .37, -.08], [.2, .36, .07], .02, CER, 0, { seg: 6 }); });
+  const S2 = BOXES.map(([x, z], i) => { const g = new T.Group(), b = box(), l = lid(); l.position.set(0, .34, -.0 - .18 + .18); const h = new T.Group(); h.position.set(0, .34, -.18); l.position.set(0, 0, .35); h.add(l); g.add(b, h); g.position.set(x, Y(x, z), z); g.rotation.y = i * 1.9; root.add(g); return { g, h, open: 0 }; });
+  const sync = () => { S1.forEach(p => p.g.visible = !G.flags[p.q.f]); S2.forEach((b, i) => b.open = (G.flags.boxes || 0) >> i & 1); }; let t = 0;
+  return { root, sync, take: i => S1[i].g.visible = false, open: i => S2[i].open = 1, update(dt, c) { t += dt; for (const p of S1) { const d = Math.hypot(p.g.position.x - c.x, p.g.position.z - c.z); p.g.visible = !G.flags[p.q.f] && d < 260 && !G.under; if (p.g.visible) { p.s.rotation.y += dt * .9; p.s.position.y = 1.15 + .08 * S(t * 1.8); if (d < 60 && !p.set) { p.set = 1; p.g.position.y = Y(p.g.position.x, p.g.position.z); } } } for (const b of S2) { const d = Math.hypot(b.g.position.x - c.x, b.g.position.z - c.z); b.g.visible = d < 160 && !G.under; if (d < 60 && !b.set) { b.set = 1; b.g.position.y = Y(b.g.position.x, b.g.position.z); } b.h.rotation.x += ((b.open ? -1.9 : 0) - b.h.rotation.x) * Math.min(1, dt * 7); } } };
+}
+export function pegs() { const m = make(K => { K.cyl([0, -.8, 0], [0, 2.2, 0], .055, METAL, 0, { seg: 6 }); K.cyl([0, 1.55, 0], [0, 1.95, 0], .075, CER, ORANGE, { seg: 8 }); K.cyl([0, 2.2, 0], [0, 2.38, 0], .11, GLOW, WARM, { seg: 8 }); K.bx([.28, 1.95, 0], [.24, .13, .012], CER, ORANGE); }), i = new T.InstancedMesh(m.geometry, skin, 10); i.layers.enable(1); i.frustumCulled = false; return i; }

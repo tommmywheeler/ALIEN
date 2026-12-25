@@ -1,0 +1,21 @@
+// A great stone lion in the city, sat up and roaring over the avenue.
+import * as T from 'three';
+import { Kit, M4, bigSkin, SHELL, DARK, GOLD, GLOW, AMBER } from './machines.js';
+export const LION = { x: 470, z: -2480, yaw: -Math.PI / 2 };
+const { sin: S, cos: C, PI } = Math;
+export function make(G) {
+  const K = new Kit(), g = new T.Mesh(new T.BufferGeometry(), bigSkin); let up = false;
+  const V = (x, y, z) => [x, y, z], B = (c, r, k = SHELL, o = {}) => K.ball(c, r, k, 18, 12, o);
+  K.box([0, .5, 0], 4.6, 1.3, 7.2, DARK, [0, 0, 0], .12); K.box([0, 1.25, 0], 4.1, .3, 6.7, GOLD, [0, 0, 0], .06); K.box([0, .1, 0], 5.4, .6, 8.0, SHELL, [0, 0, 0], .1);
+  K.base = M4(0, 1.4, .3); // haunches, back and chest, front legs, paws
+  for (const s of [-1, 1]) { B([s * .95, 1.05, 1.55], [.78, 1.15, 1.25]); K.tube([V(s * 1.15, .55, 1.5), V(s * 1.25, .30, .7), V(s * 1.2, .24, -.1)], .30, SHELL, { seg: 10, n: 10 }); B([s * 1.2, .26, -.35], [.42, .27, .55]); K.tube([V(s * .72, 3.0, -1.1), V(s * .80, 2.0, -1.45), V(s * .78, 1.0, -1.5), V(s * .78, .3, -1.6)], t => .50 - .20 * t, SHELL, { seg: 11, n: 14 }); B([s * .78, .28, -1.95], [.44, .29, .60]); for (let i = 0; i < 4; i++) { K.tube([V(s * .78 - .27 + i * .18, .22, -2.40), V(s * .78 - .27 + i * .18, .10, -2.62)], t => .06 * (1 - t), GOLD, { seg: 5, n: 3 }); K.tube([V(s * 1.2 - .25 + i * .17, .20, -.80), V(s * 1.2 - .25 + i * .17, .08, -1.0)], t => .055 * (1 - t), GOLD, { seg: 5, n: 3 }); } }
+  K.tube([V(0, .95, 2.1), V(0, 1.75, 1.3), V(0, 2.75, .2), V(0, 3.55, -.75)], t => 1.05 + .15 * S(t * PI) - .12 * t, SHELL, { seg: 16, n: 18 }); B([0, 2.55, -1.0], [1.02, 1.25, .85]);
+  K.tube([V(0, .7, 2.6), V(.9, .35, 3.0), V(1.7, .35, 2.3), V(1.95, .6, 1.2), V(1.9, 1.1, .7)], t => .17 - .05 * t, SHELL, { seg: 8, n: 20 }); B([1.9, 1.25, .62], [.24, .34, .24], GOLD);
+  // the head is thrown up, mane all round it, jaws wide
+  K.base = M4(0, 5.35, -1.25, .34, 0, 0); for (let ring = 0; ring < 4; ring++) { const n = 15 - ring, r = 1.18 - ring * .06, z = .10 + ring * .32; for (let i = 0; i < n; i++) { const a = (i + ring * .5) / n * 2 * PI, x = C(a), y = S(a), l = 1.0 + .22 * S(i * 5 + ring) + (y < 0 ? .35 : 0); K.tube([V(x * r * .72, y * r * .72, z), V(x * r * 1.02, y * r * 1.02, z + .12), V(x * (r + l * .42), y * (r + l * .42) - .06, z + .42), V(x * (r + l * .55), y * (r + l * .62) - .18, z + .80)], t => .23 * (1 - t) + .02, ring % 2 ? GOLD : SHELL, { seg: 6, n: 8 }); } }
+  B([0, .10, -.05], [.88, .86, .80]); B([0, .20, -.86], [.44, .32, .52]); B([0, .37, -1.33], [.20, .13, .12], DARK); for (const s of [-1, 1]) { B([s * .24, .10, -1.08], [.25, .20, .30]); K.tube([V(s * .20, .66, -.62), V(s * .45, .70, -.55), V(s * .62, .52, -.42)], .10, SHELL, { seg: 6, n: 6 }); B([s * .38, .48, -.68], [.12, .10, .08], GLOW, { w: AMBER }); B([s * .74, .86, .10], [.24, .28, .14]); K.tube([V(s * .20, -.02, -1.18), V(s * .20, -.30, -1.24)], t => .07 * (1 - t) + .008, GOLD, { seg: 6, n: 4 }); K.tube([V(s * .19, -.70, -1.02), V(s * .19, -.45, -1.10)], t => .06 * (1 - t) + .008, GOLD, { seg: 6, n: 4 }); }
+  B([0, -.30, -.70], [.34, .36, .40], DARK); K.tube([V(0, -.52, -.40), V(0, -.55, -.85), V(0, -.42, -1.16)], t => .13 - .04 * t, GOLD, { seg: 7, n: 6 }); K.tube([V(-.48, -.38, -.25), V(-.36, -.74, -.75), V(0, -.84, -1.10), V(.36, -.74, -.75), V(.48, -.38, -.25)], .15, SHELL, { seg: 8, n: 18 }); for (let i = 0; i < 3; i++) K.tube([V((i - 1) * .14, -.92, -.95), V((i - 1) * .20, -1.25, -.85), V((i - 1) * .22, -1.55, -.95)], t => .11 * (1 - t) + .01, GOLD, { seg: 5, n: 5 });
+  g.geometry = K.geo(); g.layers.enable(1); G.scene.add(g); let roar = 3;
+  return { g, update(dt) { const d = Math.hypot(G.cam.position.x - LION.x, G.cam.position.z - LION.z); g.visible = d < 900 && !G.under; if (d < 300 && !up) { up = true; g.position.set(LION.x, G.landY(LION.x, LION.z) + .2, LION.z); g.rotation.y = LION.yaw; g.updateMatrixWorld(true); G.solidRoots.push(g); } else if (!up) { g.position.set(LION.x, G.landY(LION.x, LION.z) + .2, LION.z); g.rotation.y = LION.yaw; }
+    if (d < 45 && G.mode === 'play' && (roar -= dt) < 0) { roar = 26 + Math.random() * 20; G.snd.noise(2.2, 160, 420, .5 * (1 - d / 60), 'bandpass', 1.6, .25); G.snd.tone(74, 2.1, .32 * (1 - d / 60), 'sawtooth', 52, .2); G.snd.tone(111, 1.7, .16 * (1 - d / 60), 'sawtooth', 70, .3); } } };
+}

@@ -11,7 +11,7 @@ export function make(G) {
   // can we go? '' = no prompt at all
   function offer() {
     const b = G.buggy; if (!b || b.state < 6 || G.mode !== 'play' || G.dead || G.won || G.burden || G.S.opening) return null; const h = home(), far = hypot(h.x - b.pos.x, h.z - b.pos.z); if (far < NEAR) return null;
-    if (!G.mount) { const dx = b.pos.x - me.p.x, dz = b.pos.z - me.p.z, d = hypot(dx, dz); if (d > 5.5 || Math.abs(b.pos.y - me.p.y) > 3 || (d > 1.4 && -(dx * sin(me.yaw) + dz * cos(me.yaw)) / d < .75)) return null; } else if (Math.abs(b.speed) > 6) return null;
+    if (!G.mount) { const dx = b.pos.x - me.p.x, dz = b.pos.z - me.p.z, d = hypot(dx, dz); if (d > 5.5 || Math.abs(b.pos.y - me.p.y) > 3 || (d > 1.4 && -(dx * sin(me.yaw) + dz * cos(me.yaw)) / d < .75)) return null; } else if (G.mount.kind !== 'buggy' || Math.abs(b.speed) > 6) return null;
     return { ...h, far, hunted: G.beasts.some(q => !q.dead && q.awake && !q.constructor.meek && q.far(me.p) < 45) };
   }
   // the route: straight for home with an easy bend, starting once clear of any town and stopping short of the house

@@ -6,18 +6,19 @@ import { Kit, M4, bigSkin, SHELL, DARK, GLOW, GOLD, AMBER, CYAN } from './machin
 import { RANGE } from './sites.js';
 
 const { sin: S, cos: C, PI, max, min } = Math;
-const TABS = { guns: [['hand', 'Handguns'], ['shot', 'Shotguns'], ['snipe', 'Snipers'], ['tune', 'Tune up']], alien: [['alien', 'Alien guns'], ['gear', 'Armour'], ['ship', 'Ship parts']] };
-const tab = { guns: 'hand', alien: 'alien' };
+const TABS = { bench: [['suit', 'Suit'], ['ride', 'Vehicles']], guns: [['hand', 'Handguns'], ['shot', 'Shotguns'], ['snipe', 'Snipers'], ['tune', 'Tune up']], alien: [['alien', 'Alien guns'], ['gear', 'Armour'], ['ship', 'Ship parts']] };
+const tab = { bench: 'ride', guns: 'hand', alien: 'alien' };
 const power = m => m.dmg * (m.pellets || 1) * (m.burst || 1), pace = m => m.burst ? m.burst / (m.rate * (m.burst - 1) + m.pause) : 1 / m.rate;
 const bar = (n, v) => `<div class="stat"><span>${n}</span><i><b style="width:${Math.round(100 * min(1, max(.05, v)))}%"></b></i></div>`;
 
 export function panel(G, desk, cost, pip) {
   const t = tab[desk], can = n => G.has(n), li = (s, k = '') => `<li class="${k}">${s}</li>`; let list = '';
   if (FAM[t]) list = ARMS.filter(m => m.fam === t && (m.needs || G.arms.has(m.id))).map(m => { const own = G.arms.has(m.id), use = G.flags['sel_' + m.fam] === m.id; return li(`<strong>${m.name}</strong><span class="eff">${m.info}</span><div>${bar('Power', Math.sqrt(power(m) / 300))}${bar('Speed', Math.sqrt(pace(m) / 9))}${bar('Reach', Math.sqrt(m.range / 700))}</div>${own ? '' : `<ul class="cost">${cost(m.needs)}</ul>`}<button data-arm="${m.id}" ${own ? use ? 'disabled' : '' : can(m.needs) ? '' : 'disabled'}>${own ? use ? 'On your belt' : 'Carry this one' : can(m.needs) ? 'Make it' : 'Not enough parts'}</button>`, own ? 'own' : ''); }).join('');
-  if (t === 'tune') list = UPGRADES.filter(u => u.at === 'guns').map(u => { const n = G.up[u.id] || 0, full = n >= u.max; return li(`<strong>${u.name}</strong>${pip(n, u.max)}<span class="eff">${full ? 'Fully upgraded' : u.info + ', on every gun'}</span>${full ? '' : `<ul class="cost">${cost(u.needs)}</ul>`}<button data-u="${u.id}" ${full || !can(u.needs) ? 'disabled' : ''}>${full ? 'Done' : can(u.needs) ? 'Upgrade' : 'Not enough parts'}</button>`); }).join('');
+  if (t === 'tune' || t === 'suit') list = UPGRADES.filter(u => u.at === desk).map(u => { const n = G.up[u.id] || 0, full = n >= u.max; return li(`<strong>${u.name}</strong>${pip(n, u.max)}<span class="eff">${full ? 'Fully upgraded' : u.info + (desk === 'guns' ? ', on every gun' : '')}</span>${full ? '' : `<ul class="cost">${cost(u.needs)}</ul>`}<button data-u="${u.id}" ${full || !can(u.needs) ? 'disabled' : ''}>${full ? 'Done' : can(u.needs) ? 'Upgrade' : 'Not enough parts'}</button>`); }).join('');
   if (t === 'gear') list = GEAR.map(u => { const n = G.up[u.id] || 0, full = n >= u.max; return li(`<strong>${u.name}</strong>${pip(n, u.max)}${n ? `<span>Now: ${u.info(n)}</span>` : ''}<span class="eff">${full ? 'Fully upgraded' : (n ? 'Next: ' : '') + u.info(n + 1)}</span>${full ? '' : `<ul class="cost">${cost(u.needs)}</ul>`}<button data-gear="${u.id}" ${full || !can(u.needs) ? 'disabled' : ''}>${full ? 'Done' : can(u.needs) ? n ? 'Make it stronger' : 'Make it' : 'Not enough parts'}</button>`); }).join('');
   if (t === 'ship') list = SHIPGEAR.map(u => li(`<strong>${u.name}</strong><span class="eff">${u.info}</span><ul class="cost">${cost(u.needs)}</ul><button data-ship="${u.id}" ${can(u.needs) ? '' : 'disabled'}>${can(u.needs) ? 'Make it' : 'Not enough parts'}</button>`)).join('');
-  const T1 = desk === 'guns' ? 'Gun bench' : 'Alien bench', T2 = desk === 'guns' ? 'Every gun you make is yours for good. Press its number again to swap between guns of the same kind.' : 'It wakes up when you touch it, and it seems to know what you need.';
+  if (t === 'ride') list = G.rides.list.filter(u => u.needs || G.rides.has(u.id)).map(u => { const own = G.rides.has(u.id), shut = u.lock && !G.flags[u.lock] && !G.infinite && !own; return li(`<strong>${u.name}</strong><span class="eff">${u.info}</span>${own ? '' : shut ? `<span>${u.where}</span>` : `<ul class="cost">${cost(u.needs)}</ul>`}<button data-ride="${u.id}" ${own ? u.id === 'tools' ? 'disabled' : '' : shut || !can(u.needs) ? 'disabled' : ''}>${own ? u.id === 'tools' ? 'You have them' : u.id === 'jet' && G.run.done >= 1 ? 'Tow it to the runway' : 'Bring it here' : shut ? u.lock === 'toolbox' ? 'Needs a toolbox' : 'Needs a blueprint' : can(u.needs) ? 'Build it' : 'Not enough parts'}</button>`, own ? 'own' : ''); }).join('');
+  const T1 = desk === 'bench' ? 'Workbench' : desk === 'guns' ? 'Gun bench' : 'Alien bench', T2 = desk === 'bench' ? 'Make your suit better, and build things to drive and fly.' : desk === 'guns' ? 'Every gun you make is yours for good. Press its number again to swap between guns of the same kind.' : 'It wakes up when you touch it, and it seems to know what you need.';
   return `<div class="wide" role="dialog" aria-label="${T1}"><header><div><h2>${T1}</h2><p>${T2}</p></div><button data-close>Close (E)</button></header><div class="tabs">${TABS[desk].map(([id, n]) => `<button data-tab="${id}" aria-pressed="${id === t}">${n}</button>`).join('')}</div><ul class="up">${list}</ul></div>`;
 }
 // returns true when something changed and the panel needs drawing again
@@ -26,6 +27,7 @@ export function press(G, desk, d) {
   if (d.tab) { tab[desk] = d.tab; G.snd.tone(420, .05, .04, 'triangle'); return true; }
   if (d.arm) { const m = ARMS.find(m => m.id === d.arm); if (G.arms.has(m.id)) G.arms.choose(m.id); else { if (!m.needs || !G.spend(m.needs)) return true; G.arms.grant(m.id); ding(); G.emit('madegun', m.id); } return true; }
   if (d.gear) { const u = GEAR.find(u => u.id === d.gear), n = G.up[u.id] || 0; if (n >= u.max || !G.spend(u.needs)) return true; G.up[u.id] = n + 1; if (u.id === 'ward') G.ward = 40 * (n + 1); ding(); return true; }
+  if (d.ride) { if (G.rides.has(d.ride)) G.rides.bring(d.ride); else if (G.rides.make(d.ride)) ding(); return true; }
   if (d.ship) { const u = SHIPGEAR.find(u => u.id === d.ship); if (!G.spend(u.needs)) return true; for (const [r, n] of Object.entries(u.give)) G.add(r, n); ding(); return true; }
   return false;
 }

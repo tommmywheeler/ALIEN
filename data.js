@@ -33,7 +33,7 @@ export const BUILD = [                        // everything you can build, in me
   { id: 'garden', name: 'Grow bed',   needs: { plate: 2 },             info: 'Plant a seed pod in it to grow ember fruit.' },
   { id: 'water',  name: 'Water tap',  needs: { plate: 3 },             info: 'Clean water, straight out of the air.' },
   { id: 'table',  name: 'Table',      needs: { plate: 2 },             info: 'Somewhere to sit down.' },
-  { id: 'bench',  name: 'Workbench',  needs: { plate: 4 },             info: 'Upgrade your suit and tools.' },
+  { id: 'bench',  name: 'Workbench',  needs: { plate: 4 },             info: 'Make vehicles and tools, and a better suit.' },
   { id: 'lamp',   name: 'Lamp',       needs: { plate: 1 },             info: 'Light you can see from far away.' },
   { id: 'crate',  name: 'Crates',     needs: { plate: 1 },             info: 'Makes the place feel lived in.' },
   { id: 'solar',  name: 'Sun panel',  needs: { plate: 2 },             info: 'Each one makes grow beds grow faster.' },

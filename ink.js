@@ -13,6 +13,7 @@ export const U = {                            // uniforms every material shares
   uNz: { value: (() => { const N = 256, v = new Uint8Array(N * N), d = new Uint8Array(N * N * 4); let q = 0x2f6b1d5; for (let i = 0; i < N * N; i++) { q ^= q << 13; q ^= q >>> 17; q ^= q << 5; v[i] = q >>> 11; }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = (i + 1) & 255, b = ((j + 1) & 255) * N; d.set([v[j * N + i], v[j * N + a], v[b + i], v[b + a]], (j * N + i) * 4); }
     const t = new T.DataTexture(d, N, N); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t; })() },
+  uRun: { value: new T.Vector4(1e6, 1e6, 0, 1) }, uRun2: { value: new T.Vector4(85, 9, 0, 0) }, uRunK: { value: new Float32Array(16) },      // the runway: middle and direction, then half length, half width, its height, and whether any is dug; how clear each stretch is
   uStorm: { value: 0 }, uGrit: { value: 0 },                                  // dust in the air 0 to 1, and how much of it blows past your visor
   uWall: { value: new T.Vector4(1, 0, 0, 0) },                               // a dust wall on its way: direction to it (x, z), metres to it, how solid
   uScan: { value: new T.Vector4(0, 0, 0, 0) },                               // the scanner's ring: middle x, z, radius, strength
@@ -93,7 +94,20 @@ function local(x, z) {                        // hand-placed ground round the cr
   }
   return h;
 }
-export function height(x, z) {
+// ---- the runway: a strip that the Sand Eater digs level, stretch by stretch. runK here and in the GLSL must match ----
+export const RUN = { sites: [{ x: -110, z: -150, a: .39 }, { x: -90, z: 150, a: .65 }], site: 0, x: 0, z: 0, s: 0, c: 1, half: 85, w: 9, y: 0, k: U.uRunK.value, any: 0, get done() { return this.k.filter(k => k > .97).length / 16; } };
+const sstep = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+export function runK(x, z) {
+  if (!RUN.any) return 0; const dx = x - RUN.x, dz = z - RUN.z; if (dx * dx + dz * dz > 11000) return 0; const u = dx * RUN.s + dz * RUN.c, v = Math.abs(dx * RUN.c - dz * RUN.s);
+  const e = (1 - sstep((v - RUN.w) / 6)) * (1 - sstep((Math.abs(u) - RUN.half) / 8)); if (e <= 0) return 0; const q = Math.min(14.999, Math.max(0, (u + RUN.half) / (2 * RUN.half) * 16 - .5)), i = Math.floor(q), f = q - i; return e * (RUN.k[i] * (1 - f) + RUN.k[i + 1] * f);
+}
+export function placeRunway(site) {
+  RUN.any = 0; const q = RUN.sites[RUN.site = site || 0]; RUN.x = q.x; RUN.z = q.z; RUN.s = Math.sin(q.a); RUN.c = Math.cos(q.a); let lo = 1e9; for (let u = -RUN.half; u <= RUN.half; u += 4) for (const v of [-8, -4, 0, 4, 8]) lo = Math.min(lo, height(q.x + RUN.s * u + RUN.c * v, q.z + RUN.c * u - RUN.s * v)); RUN.y = lo - .1;
+  U.uRun.value.set(RUN.x, RUN.z, RUN.s, RUN.c); U.uRun2.value.set(RUN.half, RUN.w, RUN.y, 0); runwayDug(false);
+}
+export function runwayDug(shade = true) { RUN.any = RUN.k.some(k => k > 0) ? 1 : 0; U.uRun2.value.w = RUN.any; if (shade) { for (let k = 0; k < 256; k++) { const X = (tiles[k * 2] * 16 + (k & 15)) * 100, Z = (tiles[k * 2 + 1] * 16 + (k >> 4)) * 100; if (Math.hypot(X - RUN.x, Z - RUN.z) < 280) tiles[k * 2] = 1 << 20; } bx = 1e9; } }
+export function height(x, z) { const h = dunes(x, z), k = runK(x, z); return k ? h + (RUN.y - h) * k : h; }
+function dunes(x, z) {
   const a = x * W[0] + z * W[1], b = x * P[0] + z * P[1];
   const R = S(x * .008 + .1) * S(z * .006 + 2.71);                                          // hills and basins
   const vx = (x - 15) / 90, vz = (z + 95) / 100, e = vx * vx + vz * vz, v = 1 / (1 + e * e);          // calm valley ahead of the start
@@ -143,7 +157,11 @@ float local(vec2 p){
   }
   return h;
 }
-float dune(vec2 p){
+uniform vec4 uRun, uRun2; uniform float uRunK[16];
+float gRun=0.;                                // how much of this spot is cleared runway
+float runK(vec2 p){ if(uRun2.w<.5) return 0.; vec2 d=p-uRun.xy; if(dot(d,d)>11000.) return 0.; float u=dot(d,uRun.zw), v=abs(d.x*uRun.w-d.y*uRun.z);
+  float e=(1.-ease((v-uRun2.y)/6.))*(1.-ease((abs(u)-uRun2.x)/8.)); if(e<=0.) return 0.; float q=clamp((u+uRun2.x)/(2.*uRun2.x)*16.-.5,0.,14.999); int i=int(q); return e*mix(uRunK[i],uRunK[i+1],q-float(i)); }
+float dune0(vec2 p){
   float a=dot(p,WD), b=dot(p,PD);
   float R=sin(p.x*.008+.1)*sin(p.y*.006+2.71);
   float vx=(p.x-15.)/90., vz=(p.y+95.)/100., e=vx*vx+vz*vz, v=1./(1.+e*e);
@@ -158,6 +176,7 @@ float dune(vec2 p){
   h+=A*prof(q-i,A*E.y/41.);
   return h+9.*R-10.*v+local(p)+F.z;
 }
+float dune(vec2 p){ float k=runK(p); if(k>.999) return uRun2.z; return mix(dune0(p),uRun2.z,k); }
 #ifdef VS
 // slide a grid point onto a crest when one passes within half a cell, so the mesh keeps the edge sharp; must use dune()'s numbers
 vec2 snap(vec2 p,float s){
@@ -205,6 +224,7 @@ vec4 duneG(vec2 p,float o){
   h+=9.*R1*R2-10.*v+F.z; D+=9.*dR-10.*dv+vec2(Fx.z,Fz.z);
   if(p.y>-137.&&p.y<54.&&p.x>-46.&&p.x<110.){ float u=max(o,.05), l0=local(p); h+=l0; D+=vec2(local(p+vec2(u,0))-l0,local(p+vec2(0,u))-l0)/u;
     float tt=(p.y+135.)/118., H=tt<0.||tt>1.?0.:33.6*tt*(1.-tt)*(.4+2.4*tt*(1.-tt)); u=p.x-(38.-20.*cos((p.y+36.)*.0628)); if(H>0.&&u>0.) cr=max(cr,(1.-u/(3.+2.4*H))*smoothstep(0.,1.2,H)); }
+  gRun=runK(p); if(gRun>0.){ float u=.12; vec2 dk=vec2(runK(p+vec2(u,0.))-gRun,runK(p+vec2(0.,u))-gRun)/u; D=D*(1.-gRun)+(uRun2.z-h)*dk; h=mix(h,uRun2.z,gRun); cr*=1.-gRun; }
   return vec4(h,D,cr);
 }
 #endif

@@ -70,8 +70,8 @@ export function makeGame(base) {
     ['haul', 'Load something big into the buggy', () => 'You can only carry one big part at a time. The buggy takes eight', () => F().hauled, null],
     ['crew', 'Look for your crew', () => { const q = G.crew?.next(); return `You did not land alone. Somebody left an orange lamp burning ${q ? Math.round(Math.hypot(q.x - G.me.p.x, q.z - G.me.p.z) / 10) * 10 + ' m away' : 'out there'}`; }, () => G.crew?.count() >= 1, () => G.crew?.next()],
     ['fix1', 'Patch up the shuttle', () => 'Bring the parts to her, or park the loaded buggy beside her', () => fixes() >= 1, CRASH],
-['floor', 'Put down a floor', () => 'Press B and look at open sand, anywhere you like. A floor costs 1 scrap', () => F().built_floor, null],
-    ['house', 'Give it walls and a roof', () => 'Press B. Each wall, doorway and roof costs 1 scrap', () => F().built_wall && F().built_roof, () => G.base()],
+['floor', 'Put down a floor', () => (G.pad?.used ? 'Press Y' : 'Press B') + ' and look at open sand, anywhere you like. A floor costs 1 scrap', () => F().built_floor, null],
+    ['house', 'Give it walls and a roof', () => (G.pad?.used ? 'Press Y' : 'Press B') + '. Each wall, doorway and roof costs 1 scrap', () => F().built_wall && F().built_roof, () => G.base()],
     ['bed', 'Build a bed', () => 'It costs 3 scrap. You wake up there if you die', () => F().built_bed, () => G.base()],
     ['sign', 'Drive out and look for signs of life', () => `${Math.round(F().far || 0)} m from the crash so far`, () => kinds('sign') >= 1, null],
     ['signs', 'Follow the old wires', () => `${kinds('sign')} of 5 signs found`, () => kinds('sign') >= 5 || kinds('town'), null],
@@ -84,9 +84,12 @@ export function makeGame(base) {
     ['inside', 'Go inside a building', () => 'Every building in the city has a door with a blue light over it. Look for chests', () => F().looted, () => ({ x: 520, z: -2550 })],
     ['pen', 'Keep some animals', () => F().built_pen ? 'Hold out an ember fruit (G) near a gentle animal, or bait a food trap' : 'Build an animal pen in your base. It costs 6 scrap', () => F().kept, () => G.base()],
     ['alien', 'Find the alien bench', () => 'One stands in the square at the middle of the city. Something lives there', () => G.finds.ab1 || G.finds.ab2, { x: 566, z: -2662 }],
+    ['bp', 'Look for blueprints', () => 'Two blueprints lie round the great wreck, glowing blue. A third is somewhere in the city', () => F().bp_bike && F().bp_jet, { x: -62, z: 14 }],
     ['garage', 'Build a garage', () => 'It makes the buggy faster', () => F().built_garage, () => G.base()],
     ['fix4', 'Repair four parts of the shuttle', () => `${fixes()} of 4`, () => fixes() >= 4, CRASH],
     ['fixall', 'Repair the rest of the shuttle', () => `${fixes()} of ${SHIP.length}`, () => fixes() >= SHIP.length, CRASH],
+    ['digger', 'Build the Sand Eater', () => 'She needs a runway to take off. Make the digging machine at a workbench', () => !!G.rides?.own.digger || G.run.done >= 1, () => G.base()],
+    ['runway', 'Clear a runway', () => `Drive the Sand Eater between the marker poles and hold Space. ${Math.round([...G.run.k].reduce((a, b) => a + b, 0) / 16 * 100)}% clear`, () => G.run.done >= 1, () => ({ x: G.run.x, z: G.run.z })],
     ['go', 'Fly home', () => 'Sit in the pilot seat and leave this place', () => G.won, CRASH],
   ];
   G.on('eat', () => G.flags.ate = 1);

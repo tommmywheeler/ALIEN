@@ -31,6 +31,9 @@ ${DUNSH}void main(){
   c=mix(c,line,rip*q*(.10+.55*f*f)); c=mix(c,vec3(1.,.60,.52),pen(r-.27,.07,19.)*q*f*.5*smoothstep(.3,.6,br));
   c=mix(c,vec3(.93,.60,.36),pen(b*.7+h*.6+w1,.16,17.)*smoothstep(.5,.7,br)*gl*f*.7);
   c-=step(.955,h1(floor(p*24.)))*(1.-smoothstep(.12,.3,length(fract(p*24.)-.5)))*.22*(1.-smoothstep(3.,13.,vZ));
+  // the cleared runway: packed dirt with tyre lines along it
+  if(gRun>.02){ vec2 q=p-uRun.xy; float U0=dot(q,uRun.zw), V0=q.x*uRun.w-q.y*uRun.z, k=smoothstep(.72,.92,gRun+(w1-.5)*.12); vec3 e=mix(vec3(.47,.27,.33),vec3(.60,.36,.36),smoothstep(.35,.65,n2(vec2(U0*.12,V0*.7))));
+    e=mix(e,vec3(.30,.17,.27),(1.-smoothstep(.0,.35,abs(abs(V0)-2.4+(w0-.5)*.5)))*.5*smoothstep(.3,.6,n2(vec2(U0*.3,V0*4.)))); e=mix(e,vec3(.98,.80,.55),step(abs(V0),.22)*step(.5,fract(U0/9.))*.85*smoothstep(.25,.4,n2(p*2.1))); e=mix(e,vec3(.36,.2,.29),pen(V0*1.1+w1*.6,.12,15.)*.5*f); c=mix(c,e,k); }
   // slip faces: plum, scored down the slope
   vec3 dk=mix(vec3(.265,.155,.335),vec3(.50,.25,.44),smoothstep(-.06,.15,l)*.8+big*.25+.13*(1.-smoothstep(12.,45.,vZ)));
   float hc=b*.9+a*.14+h*.35+1.3*w1, hb=n2(vec2(b*.8,a*.13+h*.2));

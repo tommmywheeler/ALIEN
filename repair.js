@@ -1,6 +1,7 @@
 // Inspecting and repairing the shuttle: floating markers, the scan, the card that says what each part needs and where to
 // find it, the repair itself, the healing cabin, and the launch that ends the game.
 import * as T from 'three';
+import { dancer } from './dancer.js';
 import { mat } from './ink.js';
 import { RES, SHIP } from './data.js';
 import { PLACES, CRASH } from './sites.js';
@@ -15,7 +16,7 @@ const SPOT = {
   wing:   { at: [-3.7, 1.2, -4.7], scan: [-5.2, 1.1, -3.8, 2.7] },
   engine: { at: [-8.3, 2.3, -3.3], scan: [-7.2, 2.4, -2.4, 2.5] },
 };
-const SEAT = [1.78, -.52], LAUNCH = 32.5, clamp = v => Math.min(1, Math.max(0, v)), ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t;
+const SEAT = [1.78, -.52], DANCE = 7.4, LAUNCH = 32.5 + DANCE, clamp = v => Math.min(1, Math.max(0, v)), ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t;
 const WAY = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 
 // many small copies of one shape, cheap to throw about
@@ -75,7 +76,7 @@ export function make(G) {
     const p = focus, ok = G.has(p.needs), n = count(), nx = next(); card.style.setProperty('--c', done(p.id) ? '#5fe6ea' : ok ? '#ffffff' : '#ffab2a'); target = null; let h = `<h2>${p.name}</h2>`;
     if (done(p.id)) h += `<p>Repaired and working.</p>`; else {
       h += `<p>${p.why}</p><ul>` + Object.entries(p.needs).map(([r, k]) => { const have = G.bag[r], w = have < k && !G.infinite ? where(r) : null; if (w?.n && !target) target = w; return `<li class="${w ? 'no' : 'ok'}"><b>${G.infinite ? '∞' : `${Math.min(have, 99)} of ${k}`}</b><i class="r-${r}"></i>${RES[r].name}${w ? `<small>${w.t}</small>` : ''}</li>`; }).join('') + '</ul>';
-      if (ok) h += `<p class="ok">You have everything. Hold E to repair it.</p>`; else if (target) h += `<button id="fixtrack">${tracking(target) ? 'Stop tracking' : 'Track'} ${target.n}${G.TOUCH ? '' : ' (T)'}</button>`;
+      if (ok) h += `<p class="ok">You have everything. Hold ${G.pad?.used ? 'X' : 'E'} to repair it.</p>`; else if (target) h += `<button id="fixtrack">${tracking(target) ? 'Stop tracking' : 'Track'} ${target.n}${G.TOUCH ? '' : G.pad?.used ? ' (D-pad up)' : ' (T)'}</button>`;
     }
     h += `<div class="foot">${SHIP.map((_, i) => `<div class="pip${i < n ? ' f' : ''}"></div>`).join('')}<span>Shuttle ${n} of ${SHIP.length} fixed</span></div>`;
     if (!nx) h += `<p class="nx">Everything works. Sit in the pilot seat to launch.</p>`; else if (nx.p.id !== p.id) h += `<p class="nx">Fix next: ${nx.p.name}. ${nx.ok ? 'You have everything for it.' : nx.have ? `You have ${nx.have} of its ${nx.need} parts.` : 'It needs the easiest parts to find.'}</p>`; else if (!nx.ok && n < 6) h += `<p class="nx">This is the best one to fix next.</p>`;
@@ -118,7 +119,7 @@ export function make(G) {
   }
   const far = { x: 1e6, z: 1e6 };
   G.use({ pos: () => focus && open && !done(focus.id) ? me.p : far, r: 1, face: false, hold: 1, label: () => focus && G.has(focus.needs) && !anim ? `repair the ${focus.name.toLowerCase()}` : '', act: () => begin(focus) });
-  G.use({ x: AT.x + SEAT[0], z: AT.z + SEAT[1], r: 2.3, hold: 1, label: () => count() === SHIP.length && !anim && inside() ? 'fly home' : '', act: launch });
+  G.use({ x: AT.x + SEAT[0], z: AT.z + SEAT[1], r: 2.3, hold: 1, label: () => count() === SHIP.length && !anim && inside() ? G.run.done >= 1 || G.infinite ? 'fly home' : 'start the engines' : '', act: () => G.run.done >= 1 || G.infinite ? launch() : (snd.tone(70, .8, .2, 'sawtooth', 40), G.flags.needrun = 1, G.toast('She needs a runway to take off. Build the Sand Eater at a workbench and clear one')) });
   let hum = 0, told = false; const heals = dt => { if (!done('life') || anim || G.dead || G.won || G.mode === 'cut' || !inside()) { hum = 0; return; } if (G.hp < G.maxHp) { if (!told) { told = true; G.toast('Life support is healing you'); } G.hp = Math.min(G.maxHp, G.hp + 7 * dt); } if ((hum -= dt) < 0) { hum = 2.4; snd.tone(98, 2.6, .022, 'sine', 98); snd.tone(147, 2.6, .014, 'sine', 148); } };
 
   /* ---------- the launch ---------- */
@@ -140,21 +141,25 @@ export function make(G) {
   function shot(c, l, fov, shake = 0, roll = 0) { const t = cut.t, s = cut.still ? shake * .2 : shake; cam.position.copy(c); cam.position.x += Math.sin(t * 61) * s; cam.position.y += Math.sin(t * 53 + 1) * s; cam.lookAt(l); cam.rotateZ(roll + Math.sin(t * 47) * s * .08); if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } }
   const wide = f => cam.aspect < 1 ? Math.min(95, f * 1.45) : f, up = c => { c.y = Math.max(c.y, G.height(c.x, c.z) + .7); return c; };
   function put(dx, dy, dz, yaw, pit, roll = 0) { craft.fly(dx, dy, dz, yaw, pit, roll); ship.set(AT.x + dx, craft.base + dy, AT.z + dz); }
-  const cues = [[.15, () => { snd.noise(1.6, 260, 700, .35, 'bandpass', 1.6); snd.tone(70, 1.6, .16, 'sawtooth', 95); }], [1.75, () => { snd.noise(.4, 1500, 80, .7); snd.tone(88, .5, .5, 'sine', 32); }], [2.0, () => snd.noise(.9, 6500, 1500, .2, 'highpass')],
+  let dance = null; const FLOOR = [.05, .52, -.15], CAMD = [-2.1, .75];
+  // a tune of our own for the dance: kick, clap, and a cheeky bass line
+  const beat = Array.from({ length: 28 }, (_, i) => [26.0 + i * .25, () => { if (i % 2 === 0) snd.tone(120, .16, .5, 'sine', 42, .001); if (i % 4 === 2) { snd.noise(.12, 2600, 1200, .35, 'bandpass', 1.2, .001); } snd.noise(.03, 9000, 7000, .07, 'highpass', 1, .001); const n = [98, 0, 98, 117, 0, 131, 117, 98][i % 8]; if (n) snd.tone(n, .20, .16, 'square', n); const m = [392, 0, 466, 0, 523, 466, 0, 392][i % 8]; if (m && i > 7) snd.tone(m, .14, .05, 'triangle', m); }]);
+  const cues = [...beat, [.15, () => { snd.noise(1.6, 260, 700, .35, 'bandpass', 1.6); snd.tone(70, 1.6, .16, 'sawtooth', 95); }], [1.75, () => { snd.noise(.4, 1500, 80, .7); snd.tone(88, .5, .5, 'sine', 32); }], [2.0, () => snd.noise(.9, 6500, 1500, .2, 'highpass')],
     [2.7, () => snd.tone(520, .12, .06, 'triangle')], [3.1, () => snd.tone(660, .12, .06, 'triangle')], [3.5, () => snd.tone(780, .12, .06, 'triangle')], [3.9, () => { snd.tone(1040, .5, .07, 'triangle'); snd.tone(60, 6, .14, 'sine', 120); }],
     [5.7, () => { snd.noise(.5, 400, 1800, .4); snd.tone(60, .4, .3, 'sawtooth', 90); }], [6.4, () => { snd.noise(.5, 500, 2200, .4); }], [6.9, () => { snd.noise(8, 180, 900, .7, 'lowpass', 1, 1.2); snd.tone(48, 8, .3, 'sawtooth', 92, 1); snd.tone(190, 8, .05, 'sawtooth', 620, 1); }],
     [10.4, () => { snd.noise(1.2, 1600, 90, .8); snd.tone(75, 1.2, .5, 'sine', 30); }], [14.2, () => { snd.noise(4.5, 1600, 300, .8, 'bandpass', .8, .8); snd.tone(120, 4, .2, 'sawtooth', 60, .5); }], [18.2, () => { snd.noise(5, 700, 260, .5, 'bandpass', .8, 1); }], [22, () => { snd.noise(4.4, 900, 3800, .55, 'bandpass', .7, 1); }],
-    [26, () => { [196, 294, 392, 587].forEach(f => snd.tone(f, 6, .055, 'triangle', f, 1.5)); }], [29.9, () => { snd.noise(2.6, 200, 5200, .7, 'bandpass', .8, 1.0); snd.tone(80, 2.4, .3, 'sawtooth', 420, .8); [392, 494, 587, 784].forEach(f => snd.tone(f, 3.2, .06, 'triangle', f, .6)); }]];
+    [26 + DANCE, () => { [196, 294, 392, 587].forEach(f => snd.tone(f, 6, .055, 'triangle', f, 1.5)); }], [29.9 + DANCE, () => { snd.noise(2.6, 200, 5200, .7, 'bandpass', .8, 1.0); snd.tone(80, 2.4, .3, 'sawtooth', 420, .8); [392, 494, 587, 784].forEach(f => snd.tone(f, 3.2, .06, 'triangle', f, .6)); }]];
   function launch() {
-    G.save(); cut = { t: 0, still: matchMedia('(prefers-reduced-motion: reduce)').matches, hold: 0, em: 0, hid: null }; G.mode = 'cut'; G.input.fire = G.input.aim = false; G.pins = []; craft.scan.value.w = 0; focus = null; open = false; card.classList.remove('on'); line.classList.remove('on'); skip.hidden = false; G.cutCam = film; G.emit('launch');
+    G.rides?.sweep(); G.save(); cut = { t: 0, still: matchMedia('(prefers-reduced-motion: reduce)').matches, hold: 0, em: 0, hid: null }; G.mode = 'cut'; G.input.fire = G.input.aim = false; G.pins = []; craft.scan.value.w = 0; focus = null; open = false; card.classList.remove('on'); line.classList.remove('on'); skip.hidden = false; G.cutCam = film; G.emit('launch');
   }
   function film(dt) {
     if (!cut || cut.over) return; const c = cut, was = c.t; c.t += dt; for (const [at, f] of cues) if (was < at && c.t >= at) f();
     c.hold = G.keys.Space || press ? c.hold + dt : 0; skip.style.setProperty('--k', clamp(c.hold) * 100 + '%'); if (c.hold >= 1 || c.t >= LAUNCH) return finish(); scene_(c.t, dt);
   }
+  const hideAll = () => { if (!cut.hid) { cut.hid = scene.children.filter(o => o !== sky && o !== craft.g && o !== cam && !o.isLight && o.visible); for (const o of cut.hid) o.visible = false; for (const o of craft.g.children) if (o !== craft.body) o.visible = false; } };
   function scene_(t, dt) {
     const h = G.height, blow = (n, f) => { cut.em += dt * n; while (cut.em > 1) { cut.em--; f(); } }, R = Math.random, dark = Math.max(1 - ease(0, .35, t), ease(LAUNCH - 1.1, LAUNCH - .1, t)); let flash = 0;
-    for (const s of [2.7, 5.4, 8.7, 13.4, 17.4, 21.9]) flash = Math.max(flash, 1 - Math.abs(t - s) / .10); flash = Math.max(flash, 1 - Math.abs(t - 25.9) / .55);
+    for (const s of [2.7, 5.4, 8.7, 13.2, 17.4, 21.9]) flash = Math.max(flash, 1 - Math.abs(t - s) / .10); flash = Math.max(flash, 1 - Math.abs(t - 25.9) / .55, 1 - Math.abs(t - 25.9 - DANCE) / .25);
     veil.style.background = t > 25 && t < 27 ? '#ffd9ee' : '#120818'; veil.style.opacity = Math.max(dark, t > 25 && t < 27 ? flash : flash * .8);
     if (t < 2.7) {                                                        // the door grinds shut and the daylight goes
       put(0, 0, 0, 0, 0); craft.set(1 - ease(.3, 1.75, t), 0); const j = t > 1.75 ? .03 * Math.exp(-(t - 1.75) * 6) : .002; shot(world([-.30 + t * .05, 2.0, .80 - t * .05], C), world([.10, 1.5, -1.8], L), wide(74), j);
@@ -163,23 +168,25 @@ export function make(G) {
     } else if (t < 8.7) {                                                 // engines catch: a cough, another, then a roar
       craft.seal(true); const k = t - 5.4, j = k < .3 ? 0 : k < .55 ? .35 : k < 1.0 ? .03 : k < 1.25 ? .5 : k < 1.5 ? .08 : lerp(.25, 1, ease(1.5, 2.7, k)); craft.jet = j; put(0, 0, 0, 0, 0, j * .006 * Math.sin(t * 50)); shot(up(world([-20.5 - k * .5, 2.2, -8.2 + k * .5], C)), world([-8, 2.5, -.6], L), wide(48), .012 + .05 * j);
       if (j > .1) blow(55 * j, () => puff(AT.x - 12 - R() * 8, AT.z + (R() - .4) * 9, -9 - R() * 14, (R() - .5) * 9, .8));
-    } else if (t < 13.4) {                                                // she shakes, breaks out of the dune and climbs
-      const k = t - 8.7, y = .25 * ease(.3, 1.4, k) + 7.6 * Math.pow(ease(1.6, 5.6, k), 1.25) / 1, rat = (1 - ease(1.8, 3, k)) * .035 + .006; craft.jet = .45 + .3 * ease(3, 4.6, k); craft.lift = lerp(.35, 1.25, ease(.2, 1.8, k)) - .25 * ease(3.2, 4.6, k);
-      put(Math.sin(t * 57) * rat, y + Math.sin(t * 43) * rat, 0, .10 * ease(2.4, 4.7, k), -.012 + .02 * ease(0, 1.2, k) + .11 * ease(2, 4.7, k), Math.sin(t * 31) * rat * .35); shot(up(world([5.5 - k * .5, 2.6, -21], C)), world([-.3, 2 + y * .72, 0], L), wide(46), .02 + .05 * ease(0, 1.6, k) * (1 - ease(2.6, 4.7, k)));
-      blow(62 * (1 - ease(3, 4.7, k)), () => { const a = R() * 6.283, x = AT.x + Math.cos(a) * 8, z = AT.z + Math.sin(a) * 4; puff(x, z, Math.cos(a) * (8 + R() * 9), Math.sin(a) * (7 + R() * 8), .85); }); if (k > .8 && k < 4) G.fx(AT.x + (R() - .5) * 18, craft.base + y + (R() < .5 ? .2 : 3.2), AT.z - 1 - R() * 2, 7, .8, .5);
-    } else if (t < 17.4) {                                                // from the sand, as she goes over your head
-      const k = (t - 13.4) / 4, q = k * k, yaw = lerp(.10, PL.yaw, ease(0, .7, k)), pit = lerp(.10, .42, ease(.1, .9, k)); craft.jet = 1 + .3 * k; craft.lift = 1 - ease(.2, .8, k); put(lerp(0, 34, q), 7.6 + 46 * q, lerp(0, -74, q), yaw, pit, .32 * Math.sin(Math.min(1, k * 1.3) * 3.14)); shot(up(world([15, 1.6, -30], C)), L.copy(ship).setY(ship.y + 1.8), wide(60), .02 + .10 * Math.sin(k * 3.14)); if (k < .5) blow(16, () => puff(AT.x + (R() - .5) * 14, AT.z + (R() - .5) * 10, (R() - .5) * 12, (R() - .5) * 12, 1.0));
+    } else if (t < 13.2) {                                                // on the runway, and she starts to roll
+      const k = t - 8.7, u = 78 - 8.2 * k * k * .5, R0 = G.run, yaw = Math.atan2(R0.c, -R0.s), rat = .010 + .010 * k / 4.5, x = R0.x + R0.s * u, z = R0.z + R0.c * u; craft.jet = .8 + .3 * ease(0, 2, k); craft.lift = .30; put(x - AT.x, R0.y + .55 - craft.base + Math.sin(t * 43) * rat, z - AT.z, yaw, .012 + Math.sin(t * 37) * .003, Math.sin(t * 31) * rat * .3); const at = (a, b, h) => C.set(R0.x + R0.s * a + R0.c * b, R0.y + h, R0.z + R0.c * a - R0.s * b);
+      if (k < 2.3) shot(up(at(u - 17 + k * 2, 12.5, 2.3)), L.copy(ship).setY(ship.y + 1.7), wide(52), .012 + .03 * ease(0, 1, k)); else shot(up(at(4, -13, 1.5)), L.copy(ship).setY(ship.y + 1.8), wide(50), .02 + .06 * ease(3, 4.4, k)); blow(70, () => puff(x + R0.s * (7 + R() * 9) + (R() - .5) * 8, z + R0.c * (7 + R() * 9) + (R() - .5) * 8, R0.s * (9 + R() * 14), R0.c * (9 + R() * 14), .85));
+    } else if (t < 17.4) {                                                // from the far end, as she lifts off over your head
+      const k = (t - 13.2) / 4.2, R0 = G.run, yaw = Math.atan2(R0.c, -R0.s), q = t - 13.2, u = -5 - 37 * q - 2.6 * q * q, air = ease(.16, .95, k), y = .55 + 58 * air * air; craft.jet = 1.15 + .2 * k; craft.lift = .3 * (1 - ease(.2, .5, k)); put(R0.x + R0.s * u - AT.x, R0.y + y - craft.base, R0.z + R0.c * u - AT.z, yaw, .34 * ease(.14, .5, k), .10 * Math.sin(k * 5)); shot(up(C.set(R0.x + R0.s * -98 + R0.c * 7, R0.y + 1.6, R0.z + R0.c * -98 - R0.s * 7)), L.copy(ship).setY(ship.y + 1.8), wide(lerp(38, 62, ease(.2, .6, k))), .02 + .12 * Math.sin(Math.min(1, k * 1.5) * 3.14)); if (k < .3) blow(50, () => puff(ship.x + R0.s * (7 + R() * 8) + (R() - .5) * 8, ship.z + R0.c * (7 + R() * 8) + (R() - .5) * 8, R0.s * 14, R0.c * 14, 1));
     } else if (t < 21.9) {                                                // past the floating city
       const k = (t - 17.4) / 4.5; craft.jet = 1.2; craft.lift = 0; put(lerp(-10, 8, k), lerp(74, 112, k), lerp(-75, -205, k), PL.yaw + .22 - .1 * k, .30, -.18 + .3 * k); shot(C.set(ship.x + lerp(17, 23, k), ship.y + lerp(-2, 4, k), ship.z - lerp(14, -4, k)), L.set(ship.x - 3, ship.y + 2.5, ship.z - 1), wide(58), .02);
     } else if (t < 25.9) {                                                // the desert falls away
       const k = (t - 21.9) / 4, q = k * k * .6 + k * .4; craft.jet = 1.35; put(lerp(40, 110, k), lerp(150, 620, q), lerp(-120, -250, k), PL.yaw, .80 - .1 * k, .10 * Math.sin(t * 1.3)); fwd(PL.yaw, .8, F); shot(C.copy(ship).addScaledVector(F, 13).add(V.set(7.5, 9, 3)), L.copy(ship).addScaledVector(F, -5), wide(62), .035 * (1 - k), .12);
+    } else if (t < 25.9 + DANCE) {                                        // out of the pilot seat for one hard nae nae
+      const k = t - 25.9; dance ??= dancer(); if (!dance.on) { dance.on = 1; craft.body.add(dance.g); dance.g.position.set(...FLOOR); } dance.g.visible = true; dance.pose(k); uSpace.value = 1; craft.jet = .6; craft.lift = 0; craft.set(0, 0); craft.lit(1.25); put(0, 900, 0, 0, 0, .02 * Math.sin(k * 1.4)); const z0 = ease(4.6, 5.0, k) * (1 - ease(6.6, 7, k)); hideAll(); world([FLOOR[0] + CAMD[0], FLOOR[1] + 1.45 - .1 * z0, FLOOR[2] + CAMD[1]], C); world([FLOOR[0], FLOOR[1] + 1.0 + .2 * z0, FLOOR[2]], L); C.y += 900; L.y += 900; shot(C, L, wide(lerp(62, 44, z0)), 0);
     } else {                                                              // stars, the ringed world, and home
-      if (!cut.hid) { cut.hid = scene.children.filter(o => o !== sky && o !== craft.g && o !== cam && !o.isLight && o.visible); for (const o of cut.hid) o.visible = false; for (const o of craft.g.children) if (o !== craft.body) o.visible = false; }
-      const k = t - 25.9, go = Math.pow(ease(3.6, 6.8, k), 3); uSpace.value = 1; craft.jet = .75 + .1 * Math.sin(t * 9) + 1.6 * ease(3.6, 4.6, k); craft.lift = 0; const yaw = PL.yaw + .02, pit = PL.pit - .13; fwd(yaw, pit, F); const d = 17 + k * 2.6 + go * 900; put(F.x * d, 900 + F.y * d, F.z * d, yaw, pit + .02, .16 * Math.sin(k * .55 + .4));
+      if (dance) dance.g.visible = false;
+      hideAll();
+      const k = t - 25.9 - DANCE, go = Math.pow(ease(3.6, 6.8, k), 3); uSpace.value = 1; craft.jet = .75 + .1 * Math.sin(t * 9) + 1.6 * ease(3.6, 4.6, k); craft.lift = 0; const yaw = PL.yaw + .02, pit = PL.pit - .13; fwd(yaw, pit, F); const d = 17 + k * 2.6 + go * 900; put(F.x * d, 900 + F.y * d, F.z * d, yaw, pit + .02, .16 * Math.sin(k * .55 + .4));
       C.set(AT.x, craft.base + 900, AT.z); C.x += 5.2 - k * .2; C.y += 6.0; C.z += 3.0; fwd(PL.yaw - .05, PL.pit - .115, F); shot(C, L.copy(C).addScaledVector(F, 50), wide(lerp(50, 44, ease(0, 5, k))), .012 + .05 * ease(3.6, 4.2, k) * (1 - go), .03);
     }
   }
-  function finish() { if (cut.t < 26) { cut.t = 28; scene_(28, .016); } cut.over = true; veil.style.opacity = 0; skip.hidden = true; craft.jet = .8; G.won = true; try { document.exitPointerLock?.(); } catch { } G.emit('win'); }
+  function finish() { if (cut.t < 26 + DANCE) { cut.t = 28 + DANCE; scene_(28 + DANCE, .016); } cut.over = true; veil.style.opacity = 0; skip.hidden = true; craft.jet = .8; G.won = true; try { document.exitPointerLock?.(); } catch { } G.emit('win'); }
 
   G.shelters.push(() => inside());
   return { launch, film: (t, dt = .033) => { if (!cut) launch(); cut.t = t; }, begin, update(dt) { mend(dt); look(dt); drawMarks(dt); flySparks(dt); flyDust(dt); heals(dt); } };

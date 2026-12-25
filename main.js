@@ -1,6 +1,6 @@
 // Puts the game together: world, player, input, and the order things happen in each frame.
 import * as T from 'three';
-import { U, Ink, Shadows, bakeDuneShadow, shadowsDirty, height, mat } from './ink.js';
+import { U, Ink, Shadows, bakeDuneShadow, shadowsDirty, height, mat, RUN, runK, placeRunway, runwayDug } from './ink.js';
 import { Sand, sky, ruins, solids, solidsNear, softKinds, paints } from './world.js';
 import { ship } from './ship.js';
 import { makeOpening } from './opening.js';
@@ -10,7 +10,7 @@ import { WORLD_R, PLACES, pitDepth } from './sites.js';
 import * as Hud from './hud.js'; import * as Loot from './loot.js'; import * as Wild from './wild.js'; import * as Buggy from './buggy.js';
 import { makePad } from './pad.js';
 import { mothership, isTorn } from './mothership.js';
-import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Night from './night.js'; import * as Range from './mountains.js'; import * as Under from './under.js'; import * as Ranch from './ranch.js'; import * as Workshop from './workshop.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
+import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Night from './night.js'; import * as Range from './mountains.js'; import * as Under from './under.js'; import * as Lion from './lion.js'; import * as Rides from './rides.js'; import * as Ranch from './ranch.js'; import * as Workshop from './workshop.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
 
 const $ = i => document.getElementById(i), cv = $('view'), R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
 R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false;
@@ -42,10 +42,12 @@ const me = { p: new T.Vector3(craft.eye[0], 0, craft.eye[1]), yaw: 0, pit: 0, v:
 const keys = {}, joy = [0, 0]; let held = false;
 const { mute, bus, startOpening, endOpening, openingStep, noise, tone, sound, S } = makeOpening({ $, craft, me, keys, hint: () => HINT, held: () => held });
 const G = makeGame({ T, scene, cam, me, keys, joy, solids, height, fx, snd: { noise, tone, get bus() { return bus(); } }, U, craft, wrecks, $, TOUCH, S, input: { fire: false, aim: false } });
+G.run = Object.assign(RUN, { clear: runK, move: placeRunway, dug: runwayDug }); placeRunway(0);
+G.sandPuff = mat(`void main(){ vec3 n=normalize(vN); float q=n3(vW*1.3+vec3(0.,-uTime*1.2,0.)), l=dot(n,uSun)*.6+n.y*.3+(q-.5)*.7; vec3 c=mix(vec3(.70,.33,.48),vec3(.89,.45,.50),smoothstep(-.12,-.02,l)); c=mix(c,vec3(.98,.60,.53),smoothstep(.30,.38,l)); c=mix(c,vec3(1.,.78,.58),smoothstep(.66,.74,l)); put(c,(viewMatrix*vec4(n,0.)).xyz*.4,vZ,-1.,0.); }`);
 const hud = Hud.make(G, { replay: () => startOpening() });
 const great = G.great = mothership(G); G.grounds.push(great.ground); G.blocks.push((x, z, y) => !G.touch?.on(x, z, y) && great.blocks(x, z, y));
 G.solidRoots = [old, ...great.solid, craft.body, craft.lost, wrecks];
-const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Ranch, Fauna, Turret, Tank, Repair, Relics, Travel, Lands, Range, Workshop, Under, Night].map(M => M.make(G));
+const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Ranch, Fauna, Turret, Tank, Repair, Relics, Travel, Lands, Range, Workshop, Under, Rides, Lion, Night].map(M => M.make(G));
 
 // everything solid collides as the very shape you see: the wreck, the shuttle, towns, machines, the tank, heaps and camp roofs
 const soft = o => { for (let q = o; q; q = q.parent) { if (great.solid.includes(q)) return isTorn; if (q === old) return softKinds(o); } return null; };
