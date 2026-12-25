@@ -54,7 +54,7 @@ export function make(G) {
     const h = held(); G.burden = h ? CARRY.pace : 0; if (h) { if (G.gunOut) { G.gunOut = false; G.toast('Your hands are full'); } if (G.mount) down(); }
     close = null; let cd = 2.7; for (const r of BIG) n[r] = 0;
     for (const q of items) { if (q.at !== 'ground') continue; const dx = q.x - cam.position.x, dz = q.z - cam.position.z, d = hypot(dx, dz); if (d > 420) continue;
-      if (!q.settled) { if (!G.touch.ready(q.x, q.z)) continue; [q.x, q.z] = spot(q.x, q.z); q.y = G.ground(q.x, q.z); q.settled = true; }   // find a clear place for it once the ground there has been built
+      if (!q.settled) { if (!G.built(q.x, q.z)) continue; [q.x, q.z] = spot(q.x, q.z); q.y = G.ground(q.x, q.z); q.settled = true; }   // find a clear place for it once the ground there has been built
       const e = reach(q); if (e < cd && abs(q.y - me.p.y) < 2) { cd = e; close = q; } const s = q.y - G.height(q.x, q.z) < .15 ? 1 : 0, f = .7, gx = s * (G.height(q.x + f, q.z) - G.height(q.x - f, q.z)) / (2 * f), gz = s * (G.height(q.x, q.z + f) - G.height(q.x, q.z - f)) / (2 * f);
       O.position.set(q.x, q.y - .03, q.z); O.quaternion.setFromUnitVectors(Y, V.set(-gx, 1, -gz).normalize()); O.rotateY(q.a); O.scale.setScalar(1); O.updateMatrix(); loose[q.r].mat(n[q.r]++, O.matrix); }
     for (const r of BIG) { loose[r].flush(n[r]); n[r] = 0; }

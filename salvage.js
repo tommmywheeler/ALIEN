@@ -28,7 +28,7 @@ export function make(G) {
   G.saves.salvage = { get: () => left, set(d) { d.forEach((v, i) => { left[i] = v; if (at[i].solid) at[i].solid.r = v ? .8 * at[i].s : 0; }); dirty = true; } };
   return { update(dt) {
     sparks.step(dt); const p = me.p; near = null; let nd = 3.6;
-    at.forEach((o, i) => { const d = hypot(o.x - p.x, o.z - p.z); if (!o.ok && G.touch.ready(o.x, o.z)) { spot(o); dirty = true; } if (left[i] && d < nd) { nd = d; near = o; } });
+    at.forEach((o, i) => { const d = hypot(o.x - p.x, o.z - p.z); if (!o.ok && G.built(o.x, o.z)) { spot(o); dirty = true; } if (left[i] && d < nd) { nd = d; near = o; } });
     if (dirty) { dirty = false; at.forEach((o, i) => { if (!left[i] || !o.ok) return m.set(i); const k = (.45 + .55 * left[i] / FULL) * o.s; m.set(i, o.x, G.ground(o.x, o.z) - .12 * k, o.z, 0, i * 1.7, 0, k); }); m.flush(); }
     if ((look -= dt) < 0) { look = .15; wall = null; if (!near && G.mode === 'play' && !G.mount && G.great.near(p.x, p.z)) { const s = -sin(me.yaw), c = -cos(me.yaw); for (const d of [1, 1.8, 2.6]) { const x = p.x + s * d, z = p.z + c * d; if (G.touch.wall(x, z, p.y) && !G.craft.near(x, z) && !(G.tank && hypot(x - G.tank.x, z - G.tank.z) < 3)) { wall = { x: p.x + s * Math.max(.6, d - .5), y: p.y + 1.3, z: p.z + c * Math.max(.6, d - .5) }; break; } } } }
     if (G.holding > 0 && wall && !near && G.near?.text?.includes('hull') && (tick -= dt) < 0) { tick = .08; sparks.burst(wall.x, wall.y + Math.random() * .3, wall.z, 5); snd.noise(.07, 6500, 3200, .05, 'highpass'); }

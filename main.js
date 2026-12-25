@@ -43,6 +43,8 @@ const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Fauna, Turret, Tank,
 // everything solid collides as the very shape you see: the wreck, the shuttle, towns, machines, the tank, heaps and camp roofs
 const soft = o => { for (let q = o; q; q = q.parent) { if (great.solid.includes(q)) return isTorn; if (q === old) return softKinds(o); } return null; };
 G.touch = makeTouch(G.solidRoots, { get p() { return G.mode === 'fly' ? fly : me.p; } }, (x, z, y) => pitDepth(x, z) !== null || craft.cabin(x, z, y), soft);
+// true once the place round here has been built and its shapes are in the collision map
+let settledAt = 0, stood = false; G.built = (x, z) => G.touch.ready(x, z) && G.time - settledAt > 1.2 && stood; const watchBuild = () => { const c = G.cam.position, all = !old.places.some(P => !P.done && Math.hypot(P.x - c.x, P.z - c.z) < 900); if (all && !stood) settledAt = G.time; stood = all; };
 craft.exact = (x, z, y) => G.touch.on(x, z, y); G.grounds.push((x, z, y) => G.touch.floor(x, z, y)); G.blocks.push((x, z, y) => G.touch.wall(x, z, y));
 
 /* ---- taking machines apart ---- */
@@ -122,7 +124,7 @@ function step(dt) {
   const paused = G.mode === 'menu' || !$('title').hidden; if (paused) { hud.update(0); return; }
   U.uTime.value += dt; craft.update(U.uTime.value); const live = !S.opening; great.update(dt); if (relight && (relight -= dt) <= 0) { relight = 0; shadowsDirty(); }
   if (S.opening) openingStep(dt); else if (live && !G.dead && G.mode !== 'cut') { if (G.mode === 'fly') flight(dt); else if (G.mount) G.mount.drive(dt); else walk(dt); }
-  if (live) { G.update(dt); G.touch.update(dt); }
+  if (live) { G.update(dt); G.touch.update(dt); watchBuild(); }
   old.update?.(dt, G); if (old.city) old.city.position.y = Math.sin(U.uTime.value * .25) * .8; wrecks.update(U.uTime.value);
   if (S.opening) { const o = S.opening; cam.position.set(craft.eye[0] + o.sx, craft.floor + 1.62 - o.drop, craft.eye[1] + o.sz); cam.rotation.set(me.pit + o.px, me.yaw + o.py, o.roll, 'YXZ'); }
   else if (G.mode === 'cut') G.cutCam?.(dt);
