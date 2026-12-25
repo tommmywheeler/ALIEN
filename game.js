@@ -80,6 +80,8 @@ export function makeGame(base) {
     ['town', 'Find where the wires lead', () => 'Somebody lived out here once', () => kinds('town') >= 1, null],
     ['bench', 'Build a workbench', () => 'Use it to upgrade your suit and tools', () => F().built_bench, () => G.base()],
     ['guns', 'Build a gun bench', () => 'Make a handgun, a shotgun or a sniper. It costs 6 scrap', () => F().built_gunbench, () => G.base()],
+    ['digger', 'Build the Sand Eater', () => (F().bp_jet && fixes() < SHIP.length ? 'A jet needs a runway to land on' : 'She needs a runway to take off') + `. Make the digging machine at a workbench, under Vehicles. It costs 10 scrap, 3 cable and 1 circuit`, () => !!G.rides?.own.digger || G.run.done >= 1, () => G.base(), () => F().bp_jet || fixes() >= SHIP.length],
+    ['runway', 'Clear a runway', () => { const n = Math.round([...G.run.k].reduce((a, b) => a + b, 0) / 16 * 100); return `Drive the Sand Eater to the marker poles, ${G.run.site ? "south" : "north"}-west of the shuttle. ${G.pad?.used ? 'Hold A' : 'Hold Space'} and drive from one end to the other. ${n}% clear`; }, () => G.run.done >= 1, () => ({ x: G.run.x, z: G.run.z }), () => G.rides?.own.digger],
     ['fix2', 'Repair two parts of the shuttle', () => 'Inspect a part to see what it needs', () => fixes() >= 2, CRASH],
     ['garden', 'Grow something and eat it', () => 'Build a grow bed and plant a seed pod. Two lie near the crash', () => F().ate, () => G.base()],
     ['city', 'Find the great city', () => 'The people of the towns came from somewhere bigger', () => kinds('city') >= 1, null],
@@ -92,17 +94,15 @@ export function makeGame(base) {
     ['guard', 'Protect your base', () => 'Raiders come now and then, at night or in a storm. Make a wall stronger, or build a base turret or a spike trap', () => F().guarded, () => G.base()],
     ['alien', 'Find the alien bench', () => 'One stands in the square at the middle of the city. Something lives there', () => G.finds.ab1 || G.finds.ab2, { x: 566, z: -2662 }],
     ['bp', 'Look for blueprints', () => 'Two blueprints lie round the great wreck. A tall gold light stands over each one. Three more are in the city', () => F().bp_bike && F().bp_jet, () => F().bp_bike ? { x: -128, z: 116 } : { x: -62, z: 14 }],
-    ['worm', 'Beat the giant sandworm', () => { const f = F().worm || 0; return f < 1 ? 'It circles the great city. Shoot it when it rears up. Look for the glowing throat' : f < 2 ? 'Its shell is cracked. Fly the jet over it and drop bombs into its mouth' : 'It has given in. Walk up to its head and offer it a pet treat'; }, () => F().worm >= 3 || !F().metworm, () => G.worm?.at],
+    ['worm', 'Beat the giant sandworm', () => { const f = F().worm || 0; return f < 1 ? 'It circles the great city. Shoot it when it rears up. Look for the glowing throat' : f < 2 ? 'Its shell is cracked. Fly the jet over it and drop bombs into its mouth' : 'It has given in. Walk up to its head and offer it a pet treat'; }, () => F().worm >= 3, () => G.worm?.at, () => F().metworm],
     ['garage', 'Build a garage', () => 'It makes the buggy faster', () => F().built_garage, () => G.base()],
     ['fix4', 'Repair four parts of the shuttle', () => `${fixes()} of 4`, () => fixes() >= 4, CRASH],
     ['lab', 'Get up to the lab in the sky', () => F().bp_portal ? 'Walk through the old ring at the edge of Meridian, or land the jet on the long deck' : 'It floats over Meridian. Land the jet on its long deck, or find the portal blueprint and use the old ring', () => F().lab, () => G.lab?.gate],
     ['maker', 'Beat the Maker', () => 'The last part of your ship is a star heart. He keeps it with him, in the round hall', () => F().maker, () => G.lab],
     ['fixall', 'Repair the rest of the shuttle', () => `${fixes()} of ${SHIP.length}`, () => fixes() >= SHIP.length, CRASH],
-    ['digger', 'Build the Sand Eater', () => 'She needs a runway to take off. Make the digging machine at a workbench', () => !!G.rides?.own.digger || G.run.done >= 1, () => G.base()],
-    ['runway', 'Clear a runway', () => `Drive the Sand Eater between the marker poles and hold Space. ${Math.round([...G.run.k].reduce((a, b) => a + b, 0) / 16 * 100)}% clear`, () => G.run.done >= 1, () => ({ x: G.run.x, z: G.run.z })],
     ['go', 'Fly home', () => 'Sit in the pilot seat and leave this place', () => G.won, CRASH],
   ];
   G.on('eat', () => G.flags.ate = 1);
-  let shown; const missions = () => { G.flags.done ??= {}; const m = LIST.find(m => { if (G.flags.done[m[0]]) return false; if (m[3]()) { G.flags.done[m[0]] = 1; if (G.time > 1) G.emit('mission', m[1]); return false; } return true; }); G.mission = m ? { title: m[1], note: m[2](), go: typeof m[4] === 'function' ? m[4]() : m[4] } : null; if (m?.[0] !== shown) { shown = m?.[0]; G.emit('newmission', G.mission); } };
+  let shown; const missions = () => { G.flags.done ??= {}; const m = LIST.find(m => { if (G.flags.done[m[0]] && !(m[0] === 'worm' && !(F().worm >= 3))) return false; if (m[5] && !m[5]()) return false; if (m[3]()) { G.flags.done[m[0]] = 1; if (G.time > 1) G.emit('mission', m[1]); return false; } return true; }); G.mission = m ? { title: m[1], note: m[2](), go: typeof m[4] === 'function' ? m[4]() : m[4] } : null; if (m?.[0] !== shown) { shown = m?.[0]; G.emit('newmission', G.mission); } };
   return G;
 }

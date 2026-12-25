@@ -149,7 +149,7 @@ const at = new T.Vector3(), eye = new T.Vector3();
 $('bench').addEventListener('click', e => { const b = e.target.closest('[data-tp]'); if (b && listed) jump(listed[b.dataset.tp]); });
 const pollPad = makePad(G, { press, turn });
 // If one part of the game trips over, the rest carries on. Before this, a single fault stopped everything. Test pages still stop, so faults get found
-const still_ = location.hash === '#still', slips = {}; function safe(name, f, dt) { if (still_) return f(dt); try { f(dt); slips[name] = 0; } catch (e) { const n = slips[name] = (slips[name] || 0) + 1; if (n < 4) console.error(name, e); if (name === 'drive' && n > 20) { G.mount = null; me.p.y = G.ground(me.p.x, me.p.z, me.p.y + 2) + .3; slips[name] = 0; } } }
+let sunk = 0; const still_ = location.hash === '#still', slips = {}; function safe(name, f, dt) { if (still_) return f(dt); try { f(dt); slips[name] = 0; } catch (e) { const n = slips[name] = (slips[name] || 0) + 1; if (n < 4) console.error(name, e); if (name === 'drive' && n > 20) { G.mount = null; me.p.y = G.ground(me.p.x, me.p.z, me.p.y + 2) + .3; slips[name] = 0; } } }
 cv.addEventListener('webglcontextlost', () => { try { G.save(); } catch { } const last = +sessionStorage.getItem('dune-lost') || 0; if (Date.now() - last > 60000) { sessionStorage.setItem('dune-lost', Date.now()); setTimeout(() => location.reload(), 900); } G.toast('The picture was lost. Loading again'); });
 const drive = dt => G.mount.drive(dt), live_ = dt => G.update(dt), each = mods.map((m, i) => ['part ' + i, d => m.update(d)]);
 function step(dt) {
@@ -157,6 +157,8 @@ function step(dt) {
   const paused = G.mode === 'menu' || !$('title').hidden; if (paused) { hud.update(0); return; }
   U.uTime.value += dt * (G.lapse || 1); craft.update(U.uTime.value); const live = !S.opening; great.update(dt); if (relight && (relight -= dt) <= 0) { relight = 0; shadowsDirty(); }
   if (S.opening) openingStep(dt); else if (live && !G.dead && G.mode !== 'cut') { if (G.mode === 'fly') flight(dt); else if (G.mount) safe('drive', drive, dt); else safe('walk', walk, dt); }
+  // nobody should ever end up beneath the sand. If it happens, put them back on top
+  if (live && G.mode === 'play' && !G.dead && !G.under && !S.opening && me.p.y < G.landY(me.p.x, me.p.z) - 8) { if ((sunk += dt) > .6) { sunk = 0; G.mount = null; me.v.set(0, 0, 0); me.p.y = G.landY(me.p.x, me.p.z) + .3; } } else sunk = 0;
   if (live) { safe('game', live_, dt); G.touch.update(dt); watchBuild(); }
   old.update?.(dt, G); if (old.city) old.city.position.y = Math.sin(U.uTime.value * .25) * .8; wrecks.update(U.uTime.value);
   if (S.opening) { const o = S.opening; cam.position.set(craft.eye[0] + o.sx, craft.floor + 1.62 - o.drop, craft.eye[1] + o.sz); cam.rotation.set(me.pit + o.px, me.yaw + o.py, o.roll, 'YXZ'); }
