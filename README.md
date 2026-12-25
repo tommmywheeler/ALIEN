@@ -38,6 +38,7 @@ Press `/` in the game for commands: `/dev` flies a free camera and makes everyth
 - `pets.js` is the snack trolley, pet treats, and the animals that follow, fight, carry, dig and can be ridden
 - `worm.js` is the giant sandworm that circles the city: the fight, feeding it bombs, taming and riding it
 - `lab.js` is the lab in the sky, the old ring that leads to it, and the fight with the Maker. `made.js` is the Made creatures and both shapes of the Maker
+- `warn.js` is the cockpit warnings in the jet: pull up, stall, engine failure and the rest, with lamps, alarms and a voice
 - `folk.js` is what the people of Meridian look like and how they fight, `people.js` is everything they do: traces, ambushes, friends, trades, jobs and the race to finish their ship
 - `lands.js` is the eight great landmarks, the crew recordings and the suit upgrades they give you.
 - `ink.js` draws the picture. The scene is painted at up to about 2 million dots and the ink goes on top at a higher sharpness; `tune()` at the end of `main.js` adjusts this to keep the game smooth.
