@@ -147,18 +147,22 @@ cv.addEventListener('pointerdown', () => held = true); for (const n of ['pointer
 const at = new T.Vector3(), eye = new T.Vector3();
 $('bench').addEventListener('click', e => { const b = e.target.closest('[data-tp]'); if (b && listed) jump(listed[b.dataset.tp]); });
 const pollPad = makePad(G, { press, turn });
+// If one part of the game trips over, the rest carries on. Before this, a single fault stopped everything. Test pages still stop, so faults get found
+const still_ = location.hash === '#still', slips = {}; function safe(name, f, dt) { if (still_) return f(dt); try { f(dt); slips[name] = 0; } catch (e) { const n = slips[name] = (slips[name] || 0) + 1; if (n < 4) console.error(name, e); if (name === 'drive' && n > 20) { G.mount = null; me.p.y = G.ground(me.p.x, me.p.z, me.p.y + 2) + .3; slips[name] = 0; } } }
+cv.addEventListener('webglcontextlost', () => { try { G.save(); } catch { } const last = +sessionStorage.getItem('dune-lost') || 0; if (Date.now() - last > 60000) { sessionStorage.setItem('dune-lost', Date.now()); setTimeout(() => location.reload(), 900); } G.toast('The picture was lost. Loading again'); });
+const drive = dt => G.mount.drive(dt), live_ = dt => G.update(dt), each = mods.map((m, i) => ['part ' + i, d => m.update(d)]);
 function step(dt) {
-  pollPad(dt);
+  safe('pad', pollPad, dt);
   const paused = G.mode === 'menu' || !$('title').hidden; if (paused) { hud.update(0); return; }
   U.uTime.value += dt * (G.lapse || 1); craft.update(U.uTime.value); const live = !S.opening; great.update(dt); if (relight && (relight -= dt) <= 0) { relight = 0; shadowsDirty(); }
-  if (S.opening) openingStep(dt); else if (live && !G.dead && G.mode !== 'cut') { if (G.mode === 'fly') flight(dt); else if (G.mount) G.mount.drive(dt); else walk(dt); }
-  if (live) { G.update(dt); G.touch.update(dt); watchBuild(); }
+  if (S.opening) openingStep(dt); else if (live && !G.dead && G.mode !== 'cut') { if (G.mode === 'fly') flight(dt); else if (G.mount) safe('drive', drive, dt); else safe('walk', walk, dt); }
+  if (live) { safe('game', live_, dt); G.touch.update(dt); watchBuild(); }
   old.update?.(dt, G); if (old.city) old.city.position.y = Math.sin(U.uTime.value * .25) * .8; wrecks.update(U.uTime.value);
   if (S.opening) { const o = S.opening; cam.position.set(craft.eye[0] + o.sx, craft.floor + 1.62 - o.drop, craft.eye[1] + o.sz); cam.rotation.set(me.pit + o.px, me.yaw + o.py, o.roll, 'YXZ'); }
   else if (G.mode === 'cut') G.cutCam?.(dt);
   else if (G.mode === 'fly') { cam.position.copy(fly); cam.rotation.set(me.pit, me.yaw, 0, 'YXZ'); if (cam.fov !== baseFov) { cam.fov = baseFov; cam.updateProjectionMatrix(); } }
-  else { const m = Math.min(1, Math.hypot(me.v.x, me.v.z) / 5), e = me.eye * (G.dead ? .25 : 1); if (G.mount?.camera) G.mount.camera(dt); else cam.position.set(me.p.x, me.p.y + e + (G.mount ? 0 : Math.sin(me.bob * 2) * .035 * m), me.p.z); if (!G.mount?.camera) cam.rotation.set(me.pit + (me.kick || 0), me.yaw, (G.dead ? .9 : 0) + Math.sin(me.bob) * .003 * m, 'YXZ'); }
-  cam.updateMatrixWorld(); for (const m of mods) if (live) m.update(dt); dust(dt); cam.updateMatrixWorld(); hud.update(dt); sand.follow(cam.position); sk.position.copy(cam.position);
+  else { const m = Math.min(1, Math.hypot(me.v.x, me.v.z) / 5), e = me.eye * (G.dead ? .25 : 1); if (G.mount?.camera) safe('camera', G.mount.camera, dt); else cam.position.set(me.p.x, me.p.y + e + (G.mount ? 0 : Math.sin(me.bob * 2) * .035 * m), me.p.z); if (!G.mount?.camera) cam.rotation.set(me.pit + (me.kick || 0), me.yaw, (G.dead ? .9 : 0) + Math.sin(me.bob) * .003 * m, 'YXZ'); }
+  cam.updateMatrixWorld(); if (live) for (const [n, f] of each) safe(n, f, dt); dust(dt); cam.updateMatrixWorld(); hud.update(dt); sand.follow(cam.position); sk.position.copy(cam.position);
 }
 let relight = 0; const farShadow = () => sh.draw(scene, sh.far, new T.Vector3(0, 0, -60), U.uM1);
 for (const e of ['fixed', 'built', 'hub']) G.on(e, () => relight = 6);          // the ship changed shape, so its big shadow must be drawn again
@@ -173,9 +177,9 @@ step(.016); draw(); $('load').remove();
 { const g = new T.Group(), b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)); for (const [m, many] of paints()) g.add(many ? new T.InstancedMesh(b, m, 1) : new T.Mesh(b, m)); R.setRenderTarget(ink.rt); R.compileAsync(g, cam, scene).catch(() => { }); R.compileAsync(scene, cam).catch(() => { }); R.setRenderTarget(null); }
 if (test) window.world = { mountains: Range, ink, G, mods, SHIP, great, COMMANDS, fly, step, draw, me, cam, U, R, scene, press, hud, craft, keys, wrecks, solids, get opening() { return S.opening; }, endOpening, startOpening };   // for taking test pictures
 else {
-  let last = performance.now(), idle = 0; R.setAnimationLoop(t => { const dt = (t - last) / 1000; last = t; step(Math.min(.05, Math.max(.001, dt)));
+  let last = performance.now(), idle = 0; R.setAnimationLoop(t => { const dt = (t - last) / 1000; last = t; safe('step', step, Math.min(.05, Math.max(.001, dt)));
     const still = G.mode === 'menu' || !$('title').hidden; if (still && ++idle % 6) return; if (!still) idle = 0;          // nothing moves behind a menu, so it is painted ten times a second
-    draw(); if (!still && !document.hidden) tune(dt); });
+    safe('draw', draw); if (!still && !document.hidden) tune(dt); });
 }
 /* ---- keep it smooth: watch the frame rate and trade sharpness for speed, both ways ---- */
 const pace_ = { n: 0, sum: 0, calm: 0, top: 1, topFor: 0, was: 0, stuck: 0, vain: 0 };

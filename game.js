@@ -88,7 +88,7 @@ export function makeGame(base) {
     ['trace', 'Somebody else is out here', () => `Look for smoke, footprints, notes and drawings. ${(F().traces || []).length} of 3 found`, () => (F().traces || []).length >= 3, { x: 178, z: -420 }],
     ['friend', 'Find a friend in blue', () => 'Some of the people of Meridian are kind. They camp near the old towns', () => F().metfriend, { x: -700, z: -1040 }],
     ['alien', 'Find the alien bench', () => 'One stands in the square at the middle of the city. Something lives there', () => G.finds.ab1 || G.finds.ab2, { x: 566, z: -2662 }],
-    ['bp', 'Look for blueprints', () => 'Two blueprints lie round the great wreck, glowing blue. Two more are hidden in the city', () => F().bp_bike && F().bp_jet, { x: -62, z: 14 }],
+    ['bp', 'Look for blueprints', () => 'Two blueprints lie round the great wreck. A tall gold light stands over each one. Two more are in the city', () => F().bp_bike && F().bp_jet, () => F().bp_bike ? { x: -128, z: 116 } : { x: -62, z: 14 }],
     ['worm', 'Beat the giant sandworm', () => { const f = F().worm || 0; return f < 1 ? 'It circles the great city. Shoot it when it rears up. Look for the glowing throat' : f < 2 ? 'Its shell is cracked. Fly the jet over it and drop bombs into its mouth' : 'It has given in. Walk up to its head and offer it a pet treat'; }, () => F().worm >= 3 || !F().metworm, () => G.worm?.at],
     ['garage', 'Build a garage', () => 'It makes the buggy faster', () => F().built_garage, () => G.base()],
     ['fix4', 'Repair four parts of the shuttle', () => `${fixes()} of 4`, () => fixes() >= 4, CRASH],
