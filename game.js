@@ -84,7 +84,7 @@ export function makeGame(base) {
     ['inside', 'Go inside a building', () => 'Every building in the city has a door with a blue light over it. Look for chests', () => F().looted, () => ({ x: 520, z: -2550 })],
     ['pen', 'Keep some animals', () => F().built_pen ? 'Hold out an ember fruit (G) near a gentle animal, or bait a food trap' : 'Build an animal pen in your base. It costs 6 scrap', () => F().kept, () => G.base()],
     ['alien', 'Find the alien bench', () => 'One stands in the square at the middle of the city. Something lives there', () => G.finds.ab1 || G.finds.ab2, { x: 566, z: -2662 }],
-    ['bp', 'Look for blueprints', () => 'Two blueprints lie round the great wreck, glowing blue. A third is somewhere in the city', () => F().bp_bike && F().bp_jet, { x: -62, z: 14 }],
+    ['bp', 'Look for blueprints', () => 'Two blueprints lie round the great wreck, glowing blue. Two more are hidden in the city', () => F().bp_bike && F().bp_jet, { x: -62, z: 14 }],
     ['garage', 'Build a garage', () => 'It makes the buggy faster', () => F().built_garage, () => G.base()],
     ['fix4', 'Repair four parts of the shuttle', () => `${fixes()} of 4`, () => fixes() >= 4, CRASH],
     ['fixall', 'Repair the rest of the shuttle', () => `${fixes()} of ${SHIP.length}`, () => fixes() >= SHIP.length, CRASH],

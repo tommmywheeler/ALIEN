@@ -40,6 +40,7 @@ export const BUILD = [                        // everything you can build, in me
   { id: 'gunbench', name: 'Gun bench', needs: { plate: 6 },            info: 'Make handguns, shotguns and snipers.' },
   { id: 'pen',    name: 'Animal pen', needs: { plate: 6 },             info: 'Keep animals in it. Feed them and they get fat.' },
   { id: 'trap',   name: 'Food trap',  needs: { plate: 3, cable: 1 },   info: 'Put food in it and wait. Works anywhere.' },
+  { id: 'portal', name: 'Portal',     needs: { alloy: 3, lens: 1, circuit: 2, plate: 4 }, info: 'Build two, anywhere. Walk into one and you come out of the other.' },
   { id: 'garage', name: 'Garage',     needs: { plate: 8 },             info: 'Upgrade the buggy, and call it home.' },
 ];
 export const UPGRADES = [                     // at: bench, guns or garage
