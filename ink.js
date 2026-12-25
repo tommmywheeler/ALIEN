@@ -9,7 +9,7 @@ export const SUN = new T.Vector3(.80, .40, -.42).normalize();
 export const U = {                            // uniforms every material shares
   uTime: { value: 0 }, uSun: { value: SUN }, uPx: { value: 1 }, uHi: { value: 0 },      // uHi: white outline on this object when it is nearer than this many metres
   uS0: { value: null }, uS1: { value: null }, uM0: { value: new T.Matrix4() }, uM1: { value: new T.Matrix4() },
-  uDune: { value: null }, uField: { value: null }, uAny: { value: 0 },      // uAny: 1 when something with a white outline was drawn this frame
+  uDune: { value: null }, uField: { value: null }, uAny: { value: 0 }, uNight: { value: 0 }, uDusk: { value: 0 }, uTorch: { value: new T.Vector4(1, 24, .46, 0) }, uLamp: { value: Array.from({ length: 6 }, () => new T.Vector4()) },      // uAny: 1 when something with a white outline was drawn this frame
   uNz: { value: (() => { const N = 256, v = new Uint8Array(N * N), d = new Uint8Array(N * N * 4); let q = 0x2f6b1d5; for (let i = 0; i < N * N; i++) { q ^= q << 13; q ^= q >>> 17; q ^= q << 5; v[i] = q >>> 11; }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = (i + 1) & 255, b = ((j + 1) & 255) * N; d.set([v[j * N + i], v[j * N + a], v[b + i], v[b + a]], (j * N + i) * 4); }
     const t = new T.DataTexture(d, N, N); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t; })() },
@@ -330,8 +330,8 @@ export class Ink {
     this.rt = new T.WebGLRenderTarget(4, 4, { count: 2, samples: 4, type: T.HalfFloatType, minFilter: T.LinearFilter });
     this.rt.textures[0].type = T.UnsignedByteType; this.rt.textures[1].minFilter = this.rt.textures[1].magFilter = T.LinearFilter;
     this.m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, vertexShader: FV,
-      uniforms: { a: { value: this.rt.textures[0] }, g: { value: this.rt.textures[1] }, uPx: { value: 1 }, uNz: U.uNz, uAny: U.uAny, res: { value: new T.Vector2() }, uTime: U.uTime, uSun: U.uSun, uStorm: U.uStorm, uGrit: U.uGrit, uWall: U.uWall, uScan: U.uScan, uRay: { value: new T.Matrix3() }, uEye: { value: new T.Vector3() } },
-      fragmentShader: `precision highp float; in vec2 vU; out vec4 o; uniform sampler2D a,g,uNz; uniform vec2 res; uniform float uPx, uTime, uStorm, uGrit, uAny; uniform vec4 uWall, uScan; uniform vec3 uSun, uEye; uniform mat3 uRay;
+      uniforms: { a: { value: this.rt.textures[0] }, g: { value: this.rt.textures[1] }, uPx: { value: 1 }, uNz: U.uNz, uAny: U.uAny, res: { value: new T.Vector2() }, uTime: U.uTime, uSun: U.uSun, uStorm: U.uStorm, uGrit: U.uGrit, uWall: U.uWall, uScan: U.uScan, uNight: U.uNight, uDusk: U.uDusk, uTorch: U.uTorch, uLamp: U.uLamp, uTan: { value: new T.Vector2() }, uRay: { value: new T.Matrix3() }, uEye: { value: new T.Vector3() } },
+      fragmentShader: `precision highp float; in vec2 vU; out vec4 o; uniform sampler2D a,g,uNz; uniform vec2 res; uniform float uPx, uTime, uStorm, uGrit, uAny, uNight, uDusk; uniform vec4 uTorch, uLamp[6]; uniform vec2 uTan; uniform vec4 uWall, uScan; uniform vec3 uSun, uEye; uniform mat3 uRay;
       float h1(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
       float n2(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec4 c=texelFetch(uNz,ivec2(i)&255,0); c.xy=mix(c.xz,c.yw,f.x); return mix(c.x,c.y,f.y); }
       float edge(vec2 u,vec2 d,vec4 c){ vec4 p=texture(g,u+d),q=texture(g,u-d); if(min(c.w,min(p.w,q.w))<-.2) return .10;   // loose sand gets no outline
@@ -358,6 +358,15 @@ export class Ink {
         if(g>0.){ float a=q.y+q.x*.10*sd+9.*sin(q.x*.006+T*2.), l=n2(vec2(q.x*.010*sd+T*13.,a*.22)), l2=n2(vec2(q.x*.022*sd+T*21.,a*.5+90.)); k=mix(k,vec3(1.,.80,.54),smoothstep(.70,.80,l)*g*.40); k=mix(k,vec3(.48,.24,.36),smoothstep(.76,.84,l2)*g*.42);
           vec2 c=floor(q/2.6)+vec2(mod(floor(T*15.),53.)*7.,mod(floor(T*15.),31.)*11.); k=mix(k,vec3(.30,.14,.26),step(.9978,dot3(c))*g*.8); }
         return k; }
+      // night: everything sinks into blue, except things that shine, whatever the torch and the lamps reach, and the sand itself
+      vec3 night(vec3 k,vec4 c,vec3 ray,float z){ vec3 d=k*vec3(.27,.27,.50)+vec3(.012,.008,.045); float shine=c.x==0.&&c.y==0.?1.:smoothstep(.05,.22,min(k.g,k.b)-k.r);
+        if(c.z<=0.) return mix(k,k*mix(vec3(.27,.27,.50),vec3(.62,.60,.80),smoothstep(.72,.90,k.g))+vec3(.012,.008,.045),uNight);        // the sky has painted its own stars
+        vec2 q=(vU*2.-1.)*uTan; q.y+=.03; float a=length(q), t=(1.-smoothstep(uTorch.z*.86,uTorch.z,a))*.62+(1.-smoothstep(uTorch.z*.50,uTorch.z*.56,a))*.38; t*=uTorch.x/(1.+pow(z/uTorch.y,2.)*1.6);
+        vec3 w=uEye+ray*z; float l=0.; for(int i=0;i<6;i++){ if(uLamp[i].w<=0.) continue; float e=length((w-uLamp[i].xyz)*vec3(1.,.7,1.))/uLamp[i].w; l=max(l,(1.-smoothstep(.45,.52,e))*.45+(1.-smoothstep(.9,1.,e))*.45); }
+        vec3 o=mix(d,k*mix(vec3(1.),vec3(1.12,1.04,.90),t),clamp(max(t*1.15,shine),0.,1.)); o=mix(o,k*vec3(1.05,.92,.74),l*(1.-shine));
+        if(abs(c.w)<.004){ float f=exp(-z/150.), v=n2(w.xz*.055)*.62+n2(w.xz*.17+9.)*.38, r=1.-smoothstep(0.,.022+z*.0004,abs(v-.5)), sp=step(.955,h1(floor(w.xz*4.)))*(1.-smoothstep(.10,.16+z*.01,length(fract(w.xz*4.)-.5)))*(1.-smoothstep(12.,45.,z)), m=.55+.45*sin(uTime*.6+v*30.), feet=exp(-length(w.xz-uEye.xz)*.42)*(.5+.5*n2(w.xz*3.+uTime*.4));
+          o+=vec3(.08,.62,.66)*(r*(.30+.5*m)+sp*m*.8+feet*.75)*f*(1.-.75*t); }      // light stored in the sand, running in veins, brighter round your feet
+        return mix(k,o,uNight); }
       void main(){
         vec2 px=1./res; vec2 wob=(vec2(n2(vU*res/uPx*.09),n2(vU*res/uPx*.09+40.))-.5)*1.6*uPx*px;   // hand-drawn wobble
         vec2 u=vU+wob*.6; vec4 c=texture(g,u); vec4 col=texture(a,vU);
@@ -369,6 +378,7 @@ export class Ink {
         vec3 k=mix(col.rgb,mix(col.rgb*vec3(.72,.66,.86),ink,keep),e*(.25+.75*keep));
         if(uAny>.5){ float hi=0.; for(int i=0;i<8;i++){ float a=float(i)*.7854; hi=max(hi,texture(g,vU+vec2(cos(a),sin(a))*px*2.6*uPx).w); } if(hi>300.&&texture(g,vU).w<300.) k=mix(k,vec3(1.),.96); }      // a white line round anything you can pick up or use
         vec3 ray=uRay*vec3(vU*2.-1.,1.); float vz=c.z<=0.?1e5:8./c.z;
+        if(uDusk>0.) k=mix(k,k*vec3(1.06,.84,.80)+vec3(.03,.0,.01),uDusk*.8); if(uNight>0.) k=night(k,c,ray,vz);
         if(uScan.w>0.&&c.z>0.) k=scan(k,uEye+ray*vz,vz); if(uWall.w>0.) k=wall(k,ray,vz); if(uStorm>0.) k=storm(k,ray,vz,vU*res/uPx);
         vec2 s=vU*res/uPx; float gr=h1(floor(s))*.6+n2(s*.45)*.4-.5;         // paper grain
         k+=gr*.05; k=mix(k,k*k*(3.-2.*k),.10);
@@ -378,6 +388,6 @@ export class Ink {
   // w x h is the picture you see, where the ink is drawn; k says how much smaller the painted scene under it may be
   size(w, h, k = 1) { const a = Math.max(2, Math.round(w * k)), b = Math.max(2, Math.round(h * k)); this.rt.setSize(a, b); this.m.uniforms.res.value.set(w, h); this.m.uniforms.uPx.value = Math.max(.6, h / 860); U.uPx.value = Math.max(.6, b / 860); }
   smooth(n) { if (this.rt.samples !== n) { this.rt.dispose(); this.rt.samples = n; } }
-  render(scene, cam) { const u = this.m.uniforms, e = cam.matrixWorld.elements, t = Math.tan(cam.fov * Math.PI / 360) / cam.zoom, a = t * cam.aspect; u.uEye.value.set(e[12], e[13], e[14]); u.uRay.value.set(e[0] * a, e[4] * t, -e[8], e[1] * a, e[5] * t, -e[9], e[2] * a, e[6] * t, -e[10]);
+  render(scene, cam) { const u = this.m.uniforms, e = cam.matrixWorld.elements, t = Math.tan(cam.fov * Math.PI / 360) / cam.zoom, a = t * cam.aspect; u.uTan.value.set(a, t); u.uEye.value.set(e[12], e[13], e[14]); u.uRay.value.set(e[0] * a, e[4] * t, -e[8], e[1] * a, e[5] * t, -e[9], e[2] * a, e[6] * t, -e[10]);
     U.uAny.value = 0; this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(scene, cam); pass(this.r, this.m, null); }
 }

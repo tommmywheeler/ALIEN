@@ -74,12 +74,16 @@ const RING = (() => {                          // ring plane: seen a little from
 export function sky() {
   const m = new T.ShaderMaterial({ glslVersion: T.GLSL3, side: T.BackSide, depthWrite: false, depthFunc: T.LessEqualDepth, uniforms: { ...U, uP: { value: PLANET }, uR: { value: RING } },
     vertexShader: `out vec3 d; void main(){ d=position; vec4 q=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); gl_Position=q.xyww; }`,
-    fragmentShader: COMMON + OUT + /* glsl */`in vec3 d; uniform vec3 uP, uR;
+    fragmentShader: COMMON + OUT + /* glsl */`in vec3 d; uniform vec3 uP, uR; uniform float uNight;
     void main(){ vec3 v=normalize(d); float y=v.y, az=abs(atan(v.x*cos(.8)-v.z*sin(.8),-v.z*cos(.8)-v.x*sin(.8)));   // mirrored, so the clouds have no seam
       vec3 c=mix(vec3(.94,.65,.90),vec3(.80,.58,.94),smoothstep(0.,.17,y)); c=mix(c,vec3(.61,.48,.92),smoothstep(.12,.40,y)); c=mix(c,vec3(.46,.37,.82),smoothstep(.4,1.,y));
       // long flat brushed clouds, broken into strokes
       float low=1.-smoothstep(.10,.42,y); vec2 q=vec2(az*2.6+y*3.,y*30.+sin(az*2.)*1.1+uTime*.003); float cl=fb2(q), st=n2(vec2(az*9.+y*20.,y*150.));
       c=mix(c,vec3(.98,.70,.88),smoothstep(.50,.54,cl+(st-.5)*.20)*low*.50); c=mix(c,vec3(.70,.53,.90),smoothstep(.56,.60,fb2(q*vec2(1.2,1.5)+31.)+(st-.5)*.16)*low*.40);
+      float lit=0.; if(uNight>0.){ vec2 q=vec2(atan(v.x,v.z)*38.,asin(clamp(y,-1.,1.))*44.), i=floor(q), g=fract(q)-.5; float a=h1(i), b=h1(i+31.); vec2 o=(vec2(h1(i+7.),h1(i+19.))-.5)*.7; float r=(.035+.10*b*b*b)*step(.62,a)*step(.03,y);
+        lit=(1.-smoothstep(r*.6,r,length((g-o)*vec2(cos(asin(clamp(y,-1.,1.))),1.))))*step(.001,r)*(.75+.25*sin(uTime*(1.+3.*b)+a*40.)); lit=max(lit,(1.-smoothstep(.0,.42,abs(dot(v,normalize(vec3(.5,.35,-.8)))+.12*(fb2(q*.12)-.5))))*smoothstep(.50,.62,fb2(q*.22))*.16*smoothstep(.02,.3,y));
+        float T=uTime/7., id=floor(T), f=fract(T)*5.; if(f<1.){ vec2 s=vec2(h1(vec2(id,2.))*6.28-3.14,.35+.5*h1(vec2(id,5.))), e=vec2(.5*(h1(vec2(id,8.))-.5),-.16)*f*1.6, p=vec2(atan(v.x,v.z),y)-s-e; float m=dot(p,normalize(e+1e-4)), n=length(p-normalize(e+1e-4)*m); lit=max(lit,(1.-smoothstep(.0012,.0028,n))*smoothstep(-.16,0.,m)*step(m,0.)*(1.-f)); }      // a falling star now and then
+        c=mix(c,c*mix(vec3(1.),vec3(.45,.45,.62),smoothstep(0.,.45,y)),uNight); lit*=uNight; }
       // the ringed planet: sphere at distance 1 with radius R, brushed along its bands
       const float R=.198; float bb=dot(v,uP), D=bb*bb-1.+R*R, tp=9.;
       if(D>0.&&bb>0.){ tp=bb-sqrt(D); vec3 n=(v*tp-uP)/R, e1=normalize(cross(uR,uP)), e2=cross(e1,uR); vec3 s=vec3(dot(n,e1),dot(n,uR),dot(n,e2));
@@ -94,7 +98,7 @@ export function sky() {
         float al=max(max(B(1.62,.035)*.75,B(1.76,.060)),max(max(B(1.93,.075),B(2.10,.050)*.85),max(B(2.25,.055),B(2.40,.018)*.7)));
         float gv=max(max(B(1.735,.007),B(1.90,.009)),max(B(1.965,.006),B(2.262,.007))); al=max(al*(1.-gv*.7),smoothstep(1.55,1.58,r)*(1.-smoothstep(2.42,2.45,r))*.22);
         c=mix(c,vec3(.80,.64,.94),smoothstep(1.55,1.56,r)*(1.-smoothstep(2.42,2.43,r))*.55*smoothstep(.0,.26,y)*step(.5,D>0.?1.:0.)); c=mix(c,mix(vec3(.99,.87,.95),vec3(.93,.74,.95),n2(vec2(r*30.,2.))),al*smoothstep(.0,.26,y)); }
-      oCol=vec4(c,0.); oGeo=vec4(0.,0.,0.,0.); }` });
+      c+=lit*vec3(2.6,2.7,1.9)*step(D,0.); oCol=vec4(c,0.); oGeo=vec4(0.,0.,0.,0.); }` });
   const o = new T.Mesh(new T.IcosahedronGeometry(1, 3), m); o.frustumCulled = false; o.renderOrder = 9; return o;
 }
 

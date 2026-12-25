@@ -14,7 +14,7 @@ Then open http://localhost:8000. Opening `index.html` directly will not work, be
 
 You wake in a crashed shuttle beside the wreck of a huge starship. The shuttle is your way home. Cut scrap from the wreck, fix the buggy, build a base anywhere (floors first, then walls, a bed and so on) and grow food, then drive out over empty dunes to old towns and a great dead city. Aggressive animals live there: a few in each town, many in the city, round the parts you need. Big parts are carried one at a time or stacked in the back of the buggy. Repair all six systems and fly home.
 
-Press `/` in the game for commands: `/dev` flies a free camera and makes everything free (`/dev off` ends that), `/here` lands you there, `/go city` jumps to a place, `/give`, `/god`, `/storm`.
+Press `/` in the game for commands: `/dev` flies a free camera and makes everything free (`/dev off` ends that), `/here` lands you there, `/go city` jumps to a place, `/give`, `/god`, `/storm`, `/night`, `/day`.
 
 ## Files
 
@@ -27,6 +27,7 @@ Press `/` in the game for commands: `/dev` flies a free camera and makes everyth
 - `props.js` has the models of things you pick up, `loot.js` small pickups, `carry.js` big parts and the buggy's load bed, `salvage.js` cutting up the wreck, `watertank.js` the tank.
 - `touchable.js` makes collisions from the visible shapes of everything solid, so you can climb on it.
 - `travel.js` is the quick drive home, shown as a time-lapse.
+- `night.js` keeps the clock: twenty minutes a day, four of them dark, with the torch and lamps. The dark itself is painted in `ink.js`.
 - `lands.js` is the eight great landmarks, the crew recordings and the suit upgrades they give you.
 - `ink.js` draws the picture. The scene is painted at up to about 2 million dots and the ink goes on top at a higher sharpness; `tune()` at the end of `main.js` adjusts this to keep the game smooth.
 - `turret.js` is the gun for the buggy. `pad.js` is the Xbox controller.

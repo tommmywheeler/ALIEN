@@ -10,7 +10,7 @@ import { WORLD_R, PLACES, pitDepth } from './sites.js';
 import * as Hud from './hud.js'; import * as Loot from './loot.js'; import * as Wild from './wild.js'; import * as Buggy from './buggy.js';
 import { makePad } from './pad.js';
 import { mothership, isTorn } from './mothership.js';
-import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
+import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Night from './night.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
 
 const $ = i => document.getElementById(i), cv = $('view'), R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
 R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false;
@@ -34,7 +34,7 @@ const NG = 420, grains = new T.InstancedMesh(new T.TetrahedronGeometry(1), mat(`
 grains.frustumCulled = false; scene.add(grains);
 const gr = Array.from({ length: NG }, () => ({ p: new T.Vector3(0, -99, 0), v: new T.Vector3(), l: 0, s: 0, r: Math.random() * 6 })); let gi = 0;
 const fx = (x, y, z, n, w, v) => { while (n--) { const g = gr[gi = (gi + 1) % NG], a = Math.random() * 6.283, q = Math.random(); g.p.set(x + Math.cos(a) * w * q, y, z + Math.sin(a) * w * q); g.v.set(Math.cos(a) * v * .55 * q, v * (.5 + Math.random() * .7), Math.sin(a) * v * .55 * q); g.l = 1; g.s = .015 + Math.random() ** 3 * .11; } };
-const D = new T.Object3D(); let settled = true; function dust(dt) { if (settled && !gr.some(g => g.l > 0)) return; settled = !gr.some(g => g.l > 0); gr.forEach((g, i) => { if (g.l > 0) { g.v.y -= 9 * dt; g.p.addScaledVector(g.v, dt); g.r += dt * 6; if (g.v.y < 0 && g.p.y < height(g.p.x, g.p.z)) g.l = 0; } D.position.copy(g.p); D.rotation.set(g.r, g.r * .7, i); D.scale.setScalar(g.l > 0 ? g.s : 0); D.updateMatrix(); grains.setMatrixAt(i, D.matrix); }); grains.instanceMatrix.needsUpdate = true; }
+const D = new T.Object3D(); let settled = false; function dust(dt) { if (settled && !gr.some(g => g.l > 0)) return; settled = !gr.some(g => g.l > 0); gr.forEach((g, i) => { if (g.l > 0) { g.v.y -= 9 * dt; g.p.addScaledVector(g.v, dt); g.r += dt * 6; if (g.v.y < 0 && g.p.y < height(g.p.x, g.p.z)) g.l = 0; } D.position.copy(g.p); D.rotation.set(g.r, g.r * .7, i); D.scale.setScalar(g.l > 0 ? g.s : 0); D.updateMatrix(); grains.setMatrixAt(i, D.matrix); }); grains.instanceMatrix.needsUpdate = true; }
 
 /* ---- player and game ---- */
 const TOUCH = matchMedia('(pointer:coarse)').matches, HINT = TOUCH ? 'Drag to look. Left pad walks.' : 'Click to look around. WASD walk, Shift run. Tab for the menu.';
@@ -45,7 +45,7 @@ const G = makeGame({ T, scene, cam, me, keys, joy, solids, height, fx, snd: { no
 const hud = Hud.make(G, { replay: () => startOpening() });
 const great = G.great = mothership(G); G.grounds.push(great.ground); G.blocks.push((x, z, y) => !G.touch?.on(x, z, y) && great.blocks(x, z, y));
 G.solidRoots = [old, ...great.solid, craft.body, craft.lost, wrecks];
-const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Fauna, Turret, Tank, Repair, Relics, Travel, Lands].map(M => M.make(G));
+const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Fauna, Turret, Tank, Repair, Relics, Travel, Lands, Night].map(M => M.make(G));
 
 // everything solid collides as the very shape you see: the wreck, the shuttle, towns, machines, the tank, heaps and camp roofs
 const soft = o => { for (let q = o; q; q = q.parent) { if (great.solid.includes(q)) return isTorn; if (q === old) return softKinds(o); } return null; };
@@ -73,6 +73,7 @@ function flight(dt) {
 const COMMANDS = {
   dev: a => { if (a === 'off') { if (G.mode === 'fly') dev(false); G.infinite = false; G.emit('bag'); return G.toast('Dev mode off. Things cost materials again'); } dev(G.mode !== 'fly'); }, here: () => G.mode === 'fly' && dev(false, true),
   storm: () => G.stormNow?.(),
+  night: () => { G.setClock(Night.DARK + 5); G.toast('Night'); }, day: () => { G.setClock(20); G.toast('Morning'); },
   god: () => { G.god = !G.god; G.toast(G.god ? 'Nothing can hurt you' : 'You can be hurt again'); },
   give: () => { for (const r in G.bag) if (!RES[r].big) G.bag[r] += 20; G.emit('bag'); G.toast('20 of everything small. /dev makes everything free'); },
   go: id => { const t = id === 'ship' ? { x: craft.eye[0], z: craft.eye[1] - 7 } : PLACES.find(t => t.id === id); if (!t) return G.toast('Places: ship, ' + PLACES.map(t => t.id).join(', ')); if (G.mode === 'fly') fly.set(t.x, height(t.x, t.z) + 30, t.z + 60); else G.arrive(t.x, t.z + (t.r || 0)); },

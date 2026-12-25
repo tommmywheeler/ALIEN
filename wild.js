@@ -208,7 +208,7 @@ export function make(G) {
   const calmAir = () => { G.storm = 0; U.uStorm.value = 0; U.uGrit.value = 0; W.w = 0; note.hidden = true; };
   function weather(dt) {
     if (G.mode === 'cut' || G.won || G.S?.opening) { if (G.storm || W.w) calmAir(); if (storm.on) { storm.on = false; storm.next = G.time + rand(90, 200); } return; }
-    if (!storm.on) { if (G.time > storm.next && G.time > 360 && G.mode === 'play' && !G.dead) begin(); return; }
+    if (!storm.on) { if (G.time > storm.next && G.time > 360 && G.mode === 'play' && !G.dead && !(G.clock() > 720 && G.clock() < 1150)) begin(); return; }
     storm.t += dt; const t = storm.t, left = COMING - t, over = t - COMING, inside = G.sheltered(); W.z = Math.max(16, left / COMING * 1150); W.w = cl(t / 5) * (over > 0 ? cl(1 - over / 3) : 1);
     const s = G.storm = over < 0 ? .22 * ez(1 - left / 9) + .35 * ez(1 - left / 3) : over < 4 ? mix(.57, 1, ez(over / 4)) : over < HOLD ? 1 - .10 * (1 + S(t * .5)) * .5 : ez(1 - (over - HOLD) / OUT); U.uStorm.value = s; U.uGrit.value += (s * (inside && !G.mount ? .12 : G.mount ? .75 : 1) - U.uGrit.value) * cl(dt * 4);
     if (t > 1.5 && storm.said < 1) { storm.said = 1; G.toast('A dust storm is coming. Get inside, or stay in the buggy.'); snd.tone(70, 3.5, .16, 'sine', 48, .8); G.emit('storm'); } if (left < 9 && storm.said < 2) { storm.said = 2; if (!inside) G.toast('The storm is almost here. Find shelter now.'); }

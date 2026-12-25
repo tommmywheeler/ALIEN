@@ -53,7 +53,7 @@ in float vHot;
 #endif
 float jag(vec2 p){ return 1.5*abs(fract(p.x*.23+p.y*.11)-.5)+1.1*abs(fract(p.x*.61-p.y*.37)-.5)-.6; }
 float cut(vec3 r,float w,int n){ float m=${BREAKS.reduce((a, b) => `min(${a},abs(r.x-(${b.toFixed(1)})))`, '1e5')}-2.6-3.4*abs(fract(w*.083)-.5)-4.8*abs(fract(w*.213+.3)-.5);
-  for(int i=0;i<n;i++){ if(r.z*uHs[i]<0.) continue; vec2 q=abs(r.xy-uH[i].xy)/uH[i].zw; q*=q; q*=q; m=min(m,(pow(q.x+q.y,.25)-1.)*min(uH[i].z,uH[i].w)+jag(r.xy)); } return m; }
+  for(int i=0;i<n;i++){ if(r.z*uHs[i]<0.||abs(r.x-uH[i].x)>uH[i].z+20.) continue; vec2 q=abs(r.xy-uH[i].xy)/uH[i].zw; q*=q; q*=q; m=min(m,(sqrt(sqrt(q.x+q.y))-1.)*min(uH[i].z,uH[i].w)+jag(r.xy)); } return m; }
 // drawn line, d metres away and w metres wide; never thinner than a pen stroke, and gone once its pattern (size g) is too small to read
 float rule(float d,float w,float g){ float f=fwidth(d)+1e-5; return (1.-smoothstep(max(w,f*uPx*.6),max(w,f*uPx*.6)+f,abs(d)))*(1.-smoothstep(.07,.22,f/g)); }
 // large armour panels: uneven rows, uneven widths, and many joints left out so it never looks like brickwork

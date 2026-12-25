@@ -25,7 +25,7 @@ export function make(G) {
   function angle([px, pz], yaw) { const y = height(px, pz); for (const D of [10, 8, 6]) for (const q of [2.5, -2.5, 2, -2, 2.9, -2.9, 1.3, -1.3, .8, -.8]) { const a = yaw + q; let ok = true; for (let d = 2.5; d <= D + 1 && ok; d += .6) { const x = px + sin(a) * d, z = pz + cos(a) * d, l = lerp(y + 1.1, y + 2.8, d / D); ok = height(x, z) < l - .5 && !G.blocks.some(f => f(x, z, l - 1.2)) && G.craft.free(x, z, l) && !G.touch.roof(x, z, y - .5); } if (ok) return [a, D]; } return [yaw + 2.5, 7]; }
   function leave(h) {
     const b = G.buggy, r = route(h); if (G.mount) b.exit(); G.gunOut = false; G.emit('leave'); const span = r.L > 0 ? min(7.5, 3.4 + r.L / 520) : 3.4;
-    trip = { h, r, t: 0, span, end: OFF + span + IN, x: b.pos.x, z: b.pos.z, yaw: b.yaw, still: matchMedia('(prefers-reduced-motion: reduce)').matches, puff: 0, shot: -1, secs: h.far / 17 }; G.mode = 'cut'; G.cutCam = film; G.pins ??= []; says.hidden = false; says.innerHTML = `<b>Driving home</b>${Math.round(h.far)} m to ${h.name}`; snd.noise(.6, 500, 2200, .2, 'bandpass', 1.4); snd.tone(60, 2, .22, 'sawtooth', 130);
+    trip = { h, r, t: 0, span, end: OFF + span + IN, x: b.pos.x, z: b.pos.z, yaw: b.yaw, still: matchMedia('(prefers-reduced-motion: reduce)').matches, puff: 0, shot: -1, secs: h.far / 17 }; G.mode = 'cut'; G.travelling = true; G.cutCam = film; G.pins ??= []; says.hidden = false; says.innerHTML = `<b>Driving home</b>${Math.round(h.far)} m to ${h.name}`; snd.noise(.6, 500, 2200, .2, 'bandpass', 1.4); snd.tone(60, 2, .22, 'sawtooth', 130);
   }
   const look = (x, y, z, X, Y, Z, fov) => { cam.position.set(x, max(y, height(x, z) + .9), z); cam.up.set(0, 1, 0); cam.lookAt(X, Y, Z); if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } };
   function film(dt) {
@@ -51,7 +51,7 @@ export function make(G) {
     veil.style.opacity = dark;
   }
   function arrive(yaw) {
-    const c = trip, b = G.buggy; b.film(null); b.recall(...c.park, yaw); trip = null; G.lapse = 1; G.mode = 'play'; veil.style.opacity = 0; says.hidden = true; const [x, z] = b.outAt(); G.arrive(x, z, height(x, z) + 1); me.yaw = atan2(x - c.h.x, z - c.h.z); me.pit = 0; const f = G.baseFov(); cam.fov = f; cam.updateProjectionMatrix();
+    const c = trip, b = G.buggy; b.film(null); b.recall(...c.park, yaw); trip = null; G.travelling = false; G.lapse = 1; G.mode = 'play'; veil.style.opacity = 0; says.hidden = true; const [x, z] = b.outAt(); G.arrive(x, z, height(x, z) + 1); me.yaw = atan2(x - c.h.x, z - c.h.z); me.pit = 0; const f = G.baseFov(); cam.fov = f; cam.updateProjectionMatrix();
     G.time += c.secs; G.food = max(.2, G.food - c.secs / 1500); G.water = max(.2, G.water - c.secs / 1000); G.emit('pass', c.secs); G.keys.KeyT = G.keys.Space = G.keys.KeyE = 0; held = 0; snd.tone(392, .3, .05, 'triangle', 523); G.save();
   }
   return { go: () => { const h = home(), b = G.buggy; leave({ ...h, far: hypot(h.x - b.pos.x, h.z - b.pos.z) }); }, get trip() { return trip; }, update(dt) {

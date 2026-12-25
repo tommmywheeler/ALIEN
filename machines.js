@@ -80,7 +80,7 @@ void main(){
     vec3 a=mix(vec3(.14,.62,.72),vec3(.92,.45,.12),am), b=mix(vec3(.74,1.,.94),vec3(1.,.90,.50),am); float cr2=abs(n3(vR*3.1+sd*5.)-.5), rim=1.-abs(dot(n,E));
     o=mix(a*.42,mix(a,b,smoothstep(.62,.25,rim+(nz-.5)*.5)),fl); o=mix(o,vec3(.10,.07,.18),1.-smoothstep(.012,.02+fwidth(cr2),cr2)); hz*=.6; }
   o=mix(o,vec3(.80,.55,.86),hz*.85);
-  put(o,(viewMatrix*vec4(n,0.)).xyz,vZ,id,hz);
+  put(o,(viewMatrix*vec4(n,0.)).xyz*(k==4.?0.:1.),vZ,id,hz);
 }`, sway = { vertexShader: 'uniform float uTime;\n' + VERT.replace('vW=w.xyz;', 'if(aP.x>1.5&&aP.x<2.5) w.xyz+=aP.w*vec3(sin(uTime*1.3+w.z*1.7),.25*sin(uTime*2.1+w.x),sin(uTime*.9+w.x*1.9)); vW=w.xyz;') };
 // the same skin for whole towns (end = where they melt into the sky) and for the great city, which has to read from 1.5 km
 export const AIR = /* glsl */`

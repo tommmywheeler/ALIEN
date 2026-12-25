@@ -172,7 +172,8 @@ export function make(G) {
   // where you wake up: the last bed you slept in or built
   const home = p => { if (!p) { G.spawn = null; return; } const q = [[1.07, .3], [-1.07, .3], [0, 1.38]].map(([a, b]) => at(p, a, b)).find(q => !solidAt(q.x, q.z, p.y)) || at(p); G.spawn = { x: q.x, z: q.z, y: p.y, hub: 1 }; };
   const sip = () => { G.drink(); G.snd.noise(.5, 900, 2200, .14, 'bandpass', 3, .05); G.snd.tone(520, .12, .05, 'sine', 780); G.toast('Cool, clean water'); };
-  const sleep = () => { rest = 1.8; G.heal(G.maxHp); G.food = Math.max(0, G.food - .03); G.snd.noise(1.6, 500, 160, .16); G.snd.tone(262, 1.2, .05, 'sine', 392); G.toast('You slept well. Health is full'); G.save(); };
+  const sleep = () => { rest = 1.8; G.heal(G.maxHp); G.food = Math.max(0, G.food - .03); G.snd.noise(1.6, 500, 160, .16); G.snd.tone(262, 1.2, .05, 'sine', 392); G.toast(G.toMorning?.() ? 'You slept until morning. Health is full' : 'You slept well. Health is full'); G.save(); };
+  G.lights = () => pieces.filter(p => p.t === 'lamp' || p.t === 'bench' || p.t === 'garage').map(p => { const [x, z] = LOOSE[p.t] ? toWorld(p.x, p.z) : Object.values(at(p)), q = { x, z }; return { x: q.x, y: p.y + 1.6, z: q.z, r: p.t === 'lamp' ? 15 : p.t === 'garage' ? 9 : 6 }; });
   // water in the escape pod, from the very start
   const POD = [-1.3, 1.95, 1.36], tap = { x: G.craft.eye[0] - 1.2, y: G.craft.floor + 1.7, z: G.craft.eye[1] + .3 }; { const d = H.dispenser(); for (let i = 0; i < d.a.length; i += 4) d.a[i] += .3; const m = M.toMesh(d, M.skin); m.position.set(...POD); m.rotation.y = Math.PI; G.craft.body.add(m); const w = G.craft.body.position; G.use({ x: w.x + POD[0], z: w.z + POD[2], r: 1.9, hold: .4, label: () => Math.abs(me.p.y - G.craft.floor) < .8 ? 'drink' : '', act: sip }); }
   /* ---- walking ---- */
