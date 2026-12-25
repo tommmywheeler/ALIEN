@@ -5,10 +5,10 @@ import { mat } from './ink.js';
 import { TOWN } from './species.js';
 import { WILD, HERDS } from './herd.js';
 import { PEAKS } from './peaks.js';
-import { hives } from './hives.js'; import { FOLK } from './folk.js'; import { MADE } from './made.js';
+import { hives } from './hives.js'; import { FOLK } from './folk.js'; import { MADE } from './made.js'; import { FIRST, ROAM } from './first.js';
 
 const { sin, cos, hypot } = Math, PI2 = Math.PI * 2, R = Math.random;
-export const KINDS = { ...TOWN, ...WILD, ...PEAKS, ...FOLK, ...MADE };
+export const KINDS = { ...TOWN, ...WILD, ...PEAKS, ...FOLK, ...MADE, ...FIRST };
 export const NESTS = [                                        // id, x, z, how far they roam from it, who
   { id: 'row',    x: -650, z: -1130, r: 34, pack: { Skitter: 3, Burster: 1 } },
   { id: 'dunes',  x: 1290, z: -560,  r: 34, pack: { Skitter: 3, Spitter: 1 } },
@@ -25,7 +25,7 @@ export const NESTS = [                                        // id, x, z, how f
   { id: 'made2',  x: 455, z: -2650, r: 28, pack: { MadeLurker: 1, MadeSkitter: 3 } },
   { id: 'made3',  x: 610, z: -2600, r: 28, pack: { MadeRam: 1, MadeHowler: 1 } },
   { id: 'well',   x: 534, z: -2694,  r: 14, y: 13, pack: { Matron: 1 } },
-  ...HERDS,
+  ...HERDS, ...ROAM,
 ];
 const BACK = 900;                                             // seconds before a killed animal's place is taken by another. The Matron stays dead
 const ball = (a, b) => { const g = new T.IcosahedronGeometry(1, 2), n = g.attributes.position.count; g.setAttribute('aP', new T.Float32BufferAttribute(new Float32Array(n * 4), 4)); g.setAttribute('aId', new T.Float32BufferAttribute(new Float32Array(n), 1)); return g; };
@@ -41,10 +41,10 @@ export function make(G) {
   G.quake = (x, y, z, r, dmg) => { waves.push({ x, y, z, r, dmg, t: 0, hit: false }); G.fx(x, y, z, 70, 3, 6); G.snd.noise(1.2, 400, 50, .9); G.snd.tone(55, 1, .7, 'sine', 24); };
   G.brood = (b, n) => { for (let i = 0; i < n; i++) { const a = b.head + Math.PI + (i - n / 2) * .6; add('Skitter', null, b.pos.x + sin(a) * 5, b.pos.z + cos(a) * 5, 'brood' + i, b.home).rouse(G); } };
   function add(kind, nest, x, z, slot, at) { const K = KINDS[kind], b = pool[kind]?.pop() || new K(); b.G = G; b.nest = nest; b.slot = slot; b.lured = b.entry = b.penned = b.goalTrap = b.think = b.go2 = b.leap = null; b.tame = b.riding = false; b.pet = b.friend = b.prey = b.goal = null; b.brood = null; b.hailed = b.camp = b.mate = null; b.fed = b.munch = b.blow = b.v = 0; b.quarry = b.vex = b.raid = b.corpse = b.weak = null; b.sleepy = false; b.eating = false; if (Object.hasOwn(b, 'hit')) delete b.hit; b.kind = b.kindName = kind; b.revive(); b.home = at || [x, z]; b.pos.set(x, G.ground(x, z, at ? me.p.y + 2 : nest?.y ?? G.landY(x, z) + 1.5) + (K.flies ? 14 : 0), z); b.m.visible = true; G.scene.add(b.g); G.beasts.push(b); b.g.rotation.set(0, b.head, 0); return b; }
-  const remove = b => { G.scene.remove(b.g); G.beasts.splice(G.beasts.indexOf(b), 1); (pool[b.kind] ??= []).push(b); };
+  const remove = b => { b.hidden?.(); G.scene.remove(b.g); G.beasts.splice(G.beasts.indexOf(b), 1); (pool[b.kind] ??= []).push(b); };
   const open = (x, z, y0) => { const y = G.ground(x, z, y0 ?? G.landY(x, z) + 1.5); if (y0 && y < y0 - 3) return false; return !G.blocks.some(f => f(x, z, y)) && !G.solids.some(o => !(o.w && G.touch?.on(o.x, o.z)) && hypot(o.x - x, o.z - z) < o.r + 1.2); };
   G.killed = (b, self) => { G.kills[b.kind] = (G.kills[b.kind] || 0) + 1; if (b.nest) home[b.nest.id].dead[b.slot] = Math.round(G.time); if (!self) for (const [r, n] of Object.entries(b.constructor.drops)) { const k = n < 1 ? +(R() < n) : n; if (k) G.drop(r, b.pos.x, b.pos.z, k, b.pos.y + 1); } G.emit('kill', b); if (b.constructor.boss) { G.toast('The Matron is dead'); G.flags.matron = 1; } };
-  G.saves.nests = { get: () => Object.fromEntries(NESTS.map(n => [n.id, home[n.id].dead])), set(d) { for (const b of [...G.beasts]) remove(b); for (const k in home) { home[k].on = false; home[k].dead = d[k] || {}; } } };
+  G.saves.nests = { get: () => Object.fromEntries(NESTS.filter(n => Object.keys(home[n.id].dead).length).map(n => [n.id, home[n.id].dead])), set(d) { for (const b of [...G.beasts]) remove(b); for (const k in home) { home[k].on = false; home[k].dead = d[k] || {}; } } };
   // gunfire carries: anything close enough comes to look
   G.on('shot', loud => { for (const b of G.beasts) if (!b.dead && !b.tame && b.far(me.p) < loud) b.rouse(G); });
   let scan = 0;
@@ -64,7 +64,7 @@ export function make(G) {
         if (b.leaping(dt)) { } else if (b.awake) { const q = b.quarry?.(dt); if (q) b.act(dt, instead(b, q), q.p, b.far(q.p), b.aim(q.p)); else b.act(dt, G, me.p, d, b.aim(me.p)); if ((b.growl = (b.growl ?? 2) - dt) < 0) { b.growl = 3 + R() * 6; b.cry(G, .4, .8 + R() * .5); } } else wander(b, dt); if (!b.leap) { b.crowd(G); if (!K.flies && !b.air && b !== G.pets?.ridden && d < b.body + .6 && d > .01 && Math.abs(me.p.y - b.pos.y) < K.tall) { const k = (b.body + .6 - d) * Math.min(1, dt * 8), x = b.pos.x + (b.pos.x - me.p.x) / d * k, z = b.pos.z + (b.pos.z - me.p.z) / d * k; if (!b.shut(G, x, z)) { b.pos.x = x; b.pos.z = z; } } if (!K.flies) b.fall(G, dt); }
         // run over by the buggy
         if (G.mount && d < b.body + 1.7 && !b.rammed) { const v = Math.abs(me.p.y - b.pos.y) > 4 ? 0 : Math.abs((G.mount.kind === 'buggy' ? G.buggy : G.mount).speed || 0); if (v > 7) { b.rammed = .7; b.hit(v * 5, G, false); G.fx(b.pos.x, b.pos.y + .6, b.pos.z, 18, 1, 4); if (!K.boss && b.body < 1.2) { b.vy = 5; b.air = true; } G.buggy.body.v.multiplyScalar(b.body > 1.1 ? .35 : .85); } } b.rammed = b.rammed ? Math.max(0, b.rammed - dt) : 0; }
-      if (b.far(G.cam.position) < 230) { b.pose(dt); if (b.sleepy) b.liftW = -.40 * K.tall; b.settle(dt); } b.g.rotation.set(0, b.head, 0); b.g.updateMatrixWorld(true); }
+      if (b.far(G.cam.position) < 230) { b.pose(dt); if (b.sleepy) b.liftW = -.40 * K.tall; b.settle(dt); } if (!b.own) b.g.rotation.set(0, b.head, 0); b.g.updateMatrixWorld(true); }
     // acid in the air, acid on the ground
     for (let i = globs.length; i--;) { const g = globs[i]; g.t += dt; g.v.y -= 18 * dt; g.p.addScaledVector(g.v, dt); const y = G.ground(g.p.x, g.p.z, g.p.y + .4), near = hypot(g.p.x - me.p.x, g.p.z - me.p.z) < 1.1 && g.p.y < me.p.y + 2.2 && g.p.y > me.p.y - .5; if (near || g.p.y < y + .15 || g.t > 5 || (g.t > .3 && G.blocks.some(f => f(g.p.x, g.p.z, g.p.y - 1)))) { globs.splice(i, 1); const d = hypot(g.p.x - me.p.x, g.p.z - me.p.z); if (near || d < 1.9) G.hurt((near ? 11 : 6) * (G.mount ? .4 : 1), g.p, 3); if (puddles.length > 22) puddles.shift(); puddles.push({ x: g.p.x, y, z: g.p.z, r: 1.3 + R() * .5, t: 0 }); const f = Math.max(0, 1 - d / 60); G.snd.noise(.5, 3800, 900, .3 * f * f, 'bandpass', 1.2); G.fx(g.p.x, y, g.p.z, 10, .8, 2.4); } }
     for (let i = puddles.length; i--;) { const q = puddles[i]; q.t += dt; if (q.t > 5) { puddles.splice(i, 1); continue; } if (me.g && !G.mount && Math.abs(me.p.y - q.y) < .6 && hypot(q.x - me.p.x, q.z - me.p.z) < q.r && q.t < 4.3 && (q.b = (q.b || 0) - dt) < 0) { q.b = .5; G.hurt(3); } }

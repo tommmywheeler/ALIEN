@@ -178,6 +178,7 @@ if (!test && G.peek()) { $('title').hidden = false; endOpening(); $('cont').oncl
 step(.016); draw(); $('load').remove();
 // every surface in the game is made ready now, in the background, so nothing stutters the first time you see it
 { const g = new T.Group(), b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)); for (const [m, many] of paints()) g.add(many ? new T.InstancedMesh(b, m, 1) : new T.Mesh(b, m)); R.setRenderTarget(ink.rt); R.compileAsync(g, cam, scene).catch(() => { }); R.compileAsync(scene, cam).catch(() => { }); R.setRenderTarget(null); }
+import('./first.js').then(m => { if (test) window.world.wildHere = m.wildHere; });
 if (test) window.world = { mountains: Range, ink, G, mods, SHIP, great, COMMANDS, fly, step, draw, me, cam, U, R, scene, press, hud, craft, keys, wrecks, solids, get opening() { return S.opening; }, endOpening, startOpening };   // for taking test pictures
 else {
   let last = performance.now(), idle = 0; R.setAnimationLoop(t => { const dt = (t - last) / 1000; last = t; safe('step', step, Math.min(.05, Math.max(.001, dt)));

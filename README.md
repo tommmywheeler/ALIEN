@@ -38,6 +38,7 @@ Press `/` in the game for commands: `/dev` flies a free camera and makes everyth
 - `pets.js` is the snack trolley, pet treats, and the animals that follow, fight, carry, dig and can be ridden
 - `tools.js` is the naming scanner, name tags, the revive gun, mountain crystals and life cells
 - `raid.js` is the raids on your base, base turrets and spike traps
+- `first.js` brings back the first animals (`hopper.js`, `flyer.js`, `swimmer.js`, built with `kit.js`) and decides where in the desert they live
 - `worm.js` is the giant sandworm that circles the city: the fight, feeding it bombs, taming and riding it
 - `lab.js` is the lab in the sky, the old ring that leads to it, and the fight with the Maker. `made.js` is the Made creatures and both shapes of the Maker
 - `warn.js` is the cockpit warnings in the jet: pull up, stall, engine failure and the rest, with lamps, alarms and a voice
