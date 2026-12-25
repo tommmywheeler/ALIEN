@@ -190,6 +190,7 @@ export function make(G) {
 
   /* ---- saving ---- */
   G.saves.base = { get: () => ({ grid, serial, list: pieces.map(({ t, i, j, d, y, v, x, z, on, g, left, drop }) => ({ t, i, j, d, y, v, x, z, on, g, left, drop })) }), set(d) { while (anims.length) settle(anims[0]); for (const p of pieces) p.off?.(); pieces = []; setGrid(d.grid || null); index(); if (grid) for (const p of d.list || []) put(p.t, p, JSON.parse(JSON.stringify(p))); index(); rebuild(); } };
+  G.on('pass', s => { for (const p of beds) p.g += s * (1 + .35 * suns()) / GROW; });      // time went by while you were driving
   G.base = () => grid && pieces.length ? G.spawn || grid : null; G.camp = { menu: MENU, root, pieces: () => pieces, grid: () => grid, solidAt, choose, build, spot: () => spot, aimed: () => aimed, openBench };       // for tests and other modules
 
   /* ---- each frame ---- */

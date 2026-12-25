@@ -26,6 +26,7 @@ Press `/` in the game for commands: `/dev` flies a free camera and makes everyth
 - `species.js` has the seven kinds of animal, `anatomy.js` the tools they are built with, and `fauna.js` where they live and what they throw.
 - `props.js` has the models of things you pick up, `loot.js` small pickups, `carry.js` big parts and the buggy's load bed, `salvage.js` cutting up the wreck, `watertank.js` the tank.
 - `touchable.js` makes collisions from the visible shapes of everything solid, so you can climb on it.
+- `travel.js` is the quick drive home, shown as a time-lapse.
 - `turret.js` is the gun for the buggy. `pad.js` is the Xbox controller.
 - `buggy.js`, `base.js` and `gun.js` are the buggy, the camp and the rifle, each with a file for its models.
 - `opening.js` is the wake-up scene and the sounds. `hud.js` is the interface.
