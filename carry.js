@@ -22,7 +22,7 @@ export function make(G) {
   for (const r of BIG) { loose[r] = props(G.scene, r, 60, 42); stowed[r] = props(G.scene, r, 12, 0); }
   const spot = (x, z) => { const bad = (a, b) => !G.craft.free(a, b) || G.blocks.some(f => f(a, b, G.ground(a, b) + .1)) || G.solids.some(o => !o.buggy && hypot(o.x - a, o.z - b) < o.r + 1); for (let i = 0; i < 60; i++) { const a = i * 2.4, d = Math.sqrt(i) * 1.1, p = [x + cos(a) * d, z + sin(a) * d]; if (!bad(...p)) return p; } return [x, z]; };
   const put = (r, x, z, y = null) => { const q = { r, x, z, y, a: x * 1.7 + z * .9, at: 'ground', settled: y !== null }; items.push(q); return q; };
-  const begin = () => { items.length = 0; for (const [r, x, z] of START) put(r, x, z); };
+  const begin = () => { items.length = 0; for (const [r, x, z] of START) Math.abs(z) < 200 && Math.abs(x) < 400 && r !== 'turret' ? put(r, x * .6 + 5, Math.min(z * .8, 44)) : put(r, x, z); };
   const buggy = () => G.buggy?.state > 5 ? G.buggy : null, tail = () => { const b = G.buggy, c = cos(b.yaw), s = sin(b.yaw), z = 2.55; return { x: b.pos.x + s * z, z: b.pos.z + c * z }; };
   const held = () => items.find(q => q.at === 'held'), load = () => items.filter(q => q.at === 'trunk'), name = q => RES[q.r].name.toLowerCase();
   const reach = q => q.at === 'held' ? 0 : q.at === 'trunk' ? G.buggy ? hypot(G.buggy.pos.x - me.p.x, G.buggy.pos.z - me.p.z) : 1e9 : hypot(q.x - me.p.x, q.z - me.p.z), here = r => items.filter(q => q.r === r && reach(q) < CARRY.reach);
@@ -54,7 +54,7 @@ export function make(G) {
     const h = held(); G.burden = h ? CARRY.pace : 0; if (h) { if (G.gunOut) { G.gunOut = false; G.toast('Your hands are full'); } if (G.mount) down(); }
     close = null; let cd = 2.7; for (const r of BIG) n[r] = 0;
     for (const q of items) { if (q.at !== 'ground') continue; const dx = q.x - cam.position.x, dz = q.z - cam.position.z, d = hypot(dx, dz); if (d > 420) continue;
-      if (!q.settled) { const P = PLACES.find(p => hypot(p.x - q.x, p.z - q.z) < p.r + 40); if (P && d > 160) continue; [q.x, q.z] = spot(q.x, q.z); q.y = G.ground(q.x, q.z); q.settled = true; }   // find a clear place for it once the ground there has been built
+      if (!q.settled) { if (!G.touch.ready(q.x, q.z)) continue; [q.x, q.z] = spot(q.x, q.z); q.y = G.ground(q.x, q.z); q.settled = true; }   // find a clear place for it once the ground there has been built
       const e = reach(q); if (e < cd && abs(q.y - me.p.y) < 2) { cd = e; close = q; } const s = q.y - G.height(q.x, q.z) < .15 ? 1 : 0, f = .7, gx = s * (G.height(q.x + f, q.z) - G.height(q.x - f, q.z)) / (2 * f), gz = s * (G.height(q.x, q.z + f) - G.height(q.x, q.z - f)) / (2 * f);
       O.position.set(q.x, q.y - .03, q.z); O.quaternion.setFromUnitVectors(Y, V.set(-gx, 1, -gz).normalize()); O.rotateY(q.a); O.scale.setScalar(1); O.updateMatrix(); loose[q.r].mat(n[q.r]++, O.matrix); }
     for (const r of BIG) { loose[r].flush(n[r]); n[r] = 0; }

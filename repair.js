@@ -52,7 +52,7 @@ export function make(G) {
       const o = G.big.nearest(r, q => Math.hypot(q.x, q.z - 60) < 330 || found(['town', 'ruin', 'city']).some(p => Math.hypot(p.x - q.x, p.z - q.z) < p.r + 60)); if (o) { const d = Math.round(dist(o.x, o.z)); return { n: RES[r].name.toLowerCase(), x: o.x, z: o.z, t: d < 26 ? 'Right here.' : `Nearest one: ${d} m ${way(o.x, o.z)}. Bring it here, or load it into the buggy.` }; }
       const h = near(found(['town', 'ruin', 'city']).filter(p => holds(p, r))); if (h) return named(h); return { t: onward('Big old machines have these.') };
     }
-    if (ring === 'base') return { t: G.flags.built_garden ? 'Pick it from your grow bed.' : G.bag.seed ? 'Build a grow bed at your camp. You have a seed pod for it.' : 'Grow it in a grow bed. You need a seed pod first, from an old town.' };
+    if (ring === 'base') return { t: G.flags.built_garden ? 'Pick it from your grow bed.' : G.bag.seed ? 'Build a grow bed at your base. You have a seed pod for it.' : 'Grow it in a grow bed. You need a seed pod first, from an old town.' };
     if (r === 'plate') return { t: 'Cut it out of the great wreck, or any heap of wreckage.' };
     if (r === 'cable' && (G.flags.scraps || 0) < 14) return { t: 'Scraps are still lying round the wreck. Heaps of wreckage have some too.' };
     const city = near(found(['city'])); if (ring === 'city') { if (city) return named(city); const c = unfound(['city'])[0]; return { t: c && found(['town']).length ? `Not in the towns. Their old road runs ${way(c.x, c.z)}, to somewhere much bigger.` : 'Nothing close by was built this well. Find where the old wires lead first.' }; }
@@ -88,10 +88,10 @@ export function make(G) {
   /* ---------- looking at a part: scan it, then open the card ---------- */
   let focus = null, stare = 0, open = false, scanT = -1, scanLen = 1; const known = {}, F = new T.Vector3();
   function look(dt) {
-    const inn = inside(); cam.getWorldDirection(F); let best = null, bv = -1; if (G.mode === 'play' && !G.dead && !G.mount && !anim) for (const p of SHIP) { const s = SPOT[p.id]; if (!!s.inn !== inn) continue; V.copy(s.w).sub(cam.position); const d = V.length(), k = V.dot(F) / d; if (d > (inn ? 3.6 : 6) || k < (focus === p ? .72 : .82)) continue; const v = k - d * .03 + (focus === p ? .05 : 0); if (v > bv) { bv = v; best = p; } }
+    const inn = inside(); cam.getWorldDirection(F); let best = null, bv = -1; if (G.mode === 'play' && !G.dead && !G.mount && !anim) for (const p of SHIP) { const s = SPOT[p.id]; if (!!s.inn !== inn) continue; V.copy(s.w).sub(cam.position); const d = V.length(), near = Math.min(d, Math.hypot(s.scan[0] + AT.x - me.p.x, s.scan[2] + AT.z - me.p.z)), k = V.dot(F) / d, flat = (V.x * F.x + V.z * F.z) / (Math.hypot(V.x, V.z) * Math.hypot(F.x, F.z) || 1); if (near > (inn ? 3.6 : 8.5) || (inn ? k < (focus === p ? .55 : .7) : flat < (focus === p ? .3 : .5))) continue; const v = (inn ? k : flat) - near * .05 + (focus === p ? .12 : 0); if (v > bv) { bv = v; best = p; } }
     if (best !== focus) { focus = best; stare = 0; open = false; scanT = -1; pos.fresh = true; craft.scan.value.w = 0; }
     if (focus && !open) { stare += dt; if (scanT < 0 && stare > .18) { const s = SPOT[focus.id].scan; world(s, V); craft.scan.value.set(V.x, V.y, V.z, s[3]); scanT = 0; scanLen = known[focus.id] ? .55 : 1.25; snd.tone(420, scanLen, .035, 'sine', 1500); snd.noise(scanLen, 2400, 5200, .045, 'bandpass', 5); } }
-    if (scanT >= 0) { scanT += dt; craft.scanK.value = clamp(scanT / scanLen); if (scanT >= scanLen) { scanT = -1; craft.scan.value.w = 0; open = true; cardT = 0; known[focus.id] = 1; snd.tone(990, .10, .05, 'triangle'); if (!G.flags.scanned) G.flags.scanned = 1; } }
+    if (!focus) scanT = -1; if (scanT >= 0) { scanT += dt; craft.scanK.value = clamp(scanT / scanLen); if (scanT >= scanLen) { scanT = -1; craft.scan.value.w = 0; open = true; cardT = 0; known[focus.id] = 1; snd.tone(990, .10, .05, 'triangle'); if (!G.flags.scanned) G.flags.scanned = 1; } }
     const on = open && !!focus; card.classList.toggle('on', on); line.classList.toggle('on', on); if (!on) return;
     if ((cardT -= dt) <= 0) { cardT = .3; write(); }
     V.copy(SPOT[focus.id].w).project(cam); const px = (V.x + 1) / 2 * innerWidth, py = (1 - V.y) / 2 * innerHeight, w = card.offsetWidth, h = card.offsetHeight, right = innerWidth < 640 || px + 70 + w < innerWidth - 12 || px < innerWidth * .5, X = Math.max(10, Math.min(innerWidth - w - 12, right ? px + 70 : px - 70 - w)), Y = Math.max(78, Math.min(innerHeight - h - 20, py - h * .4)), k = pos.fresh ? 1 : 1 - Math.exp(-dt * 12); pos.fresh = false; pos.x += (X - pos.x) * k; pos.y += (Y - pos.y) * k;
@@ -105,7 +105,7 @@ export function make(G) {
   let anim = null, step = null;
   function begin(p) {
     if (done(p.id) || anim || !G.spend(p.needs)) return; G.fixed[p.id] = 1; anim = { id: p.id, p, t: 0, i: 0, land: [...craft.land(p.id)].sort((a, b) => a[0] - b[0]), from: new T.Vector3(me.p.x + Math.cos(me.yaw) * .9, me.p.y + .6, me.p.z - Math.sin(me.yaw) * .9), tick: 0 }; craft.scan.value.w = 0; scanT = -1; G.save();
-    if (!SPOT[p.id].inn) { craft.look(p.id, .01, anim.from); if (!craft.free(me.p.x, me.p.z)) { out: for (let r = .4; r < 9; r += .4) for (let a = 0; a < 6.28; a += .39) { const x = me.p.x + Math.cos(a) * r, z = me.p.z + Math.sin(a) * r; if (craft.free(x, z)) { step = { x, z, x0: me.p.x, z0: me.p.z, t: 0 }; break out; } } } }   // step back out of the way of a new wing
+    if (!SPOT[p.id].inn) { craft.look(p.id, .01, anim.from); if (false) { out: for (let r = .4; r < 9; r += .4) for (let a = 0; a < 6.28; a += .39) { const x = me.p.x + Math.cos(a) * r, z = me.p.z + Math.sin(a) * r; if (craft.free(x, z)) { step = { x, z, x0: me.p.x, z0: me.p.z, t: 0 }; break out; } } } }   // step back out of the way of a new wing
     snd.noise(.5, 500, 2600, .16, 'bandpass', 1.2); snd.tone(150, .5, .09, 'sawtooth', 300); G.emit('fixed', p.id); if ((G.pins || []).some(q => q.fix)) G.pins = G.pins.filter(q => !q.fix);
   }
   function mend(dt) {

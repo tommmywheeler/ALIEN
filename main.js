@@ -9,7 +9,7 @@ import { makeGame } from './game.js'; import { RES, SHIP } from './data.js';
 import { WORLD_R, PLACES, pitDepth } from './sites.js';
 import * as Hud from './hud.js'; import * as Loot from './loot.js'; import * as Wild from './wild.js'; import * as Buggy from './buggy.js';
 import { makePad } from './pad.js';
-import { mothership } from './mothership.js';
+import { mothership, isTorn } from './mothership.js';
 import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
 
 const $ = i => document.getElementById(i), cv = $('view'), R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
@@ -19,7 +19,7 @@ scene.add(sand, old, sk, cam); const craft = ship(scene), wrecks = machines(); s
 let scale = 1, baseFov = 62;
 function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2) * scale; R.setPixelRatio(d); R.setSize(w, h, false); cam.aspect = w / h; baseFov = w < h ? 78 : 62; cam.fov = baseFov; cam.updateProjectionMatrix(); ink.size(Math.floor(w * d), Math.floor(h * d), Math.max(.6, h * d / 860)); }
 addEventListener('resize', size); size();
-{ const known = new Set(solids); for (const s of wrecks.solids) if (!known.has(s)) solids.push(s); }
+{ const known = new Set(solids); for (const s of wrecks.solids) { s.w = 1; if (!known.has(s)) solids.push(s); } }
 
 /* ---- sand kicked up by the animals ---- */
 const NG = 420, grains = new T.InstancedMesh(new T.TetrahedronGeometry(1), mat(`void main(){ vec3 n=normalize(vN); float l=dot(n,uSun); vec3 c=mix(vec3(.55,.27,.36),mix(vec3(.90,.47,.46),vec3(1.,.80,.50),fract(vId*3.7)),smoothstep(-.1,.1,l)); put(c,(viewMatrix*vec4(n,0.)).xyz,vZ,-1.,0.); }`), NG);
@@ -36,10 +36,14 @@ const keys = {}, joy = [0, 0]; let held = false;
 const { mute, bus, startOpening, endOpening, openingStep, noise, tone, sound, S } = makeOpening({ $, craft, me, keys, hint: () => HINT, held: () => held });
 const G = makeGame({ T, scene, cam, me, keys, joy, solids, height, fx, snd: { noise, tone, get bus() { return bus(); } }, U, craft, wrecks, $, TOUCH, S, input: { fire: false, aim: false } });
 const hud = Hud.make(G, { replay: () => startOpening() });
-const great = G.great = mothership(G); G.grounds.push(great.ground); G.blocks.push(great.blocks);
+const great = G.great = mothership(G); G.grounds.push(great.ground); G.blocks.push((x, z, y) => !G.touch?.on(x, z, y) && great.blocks(x, z, y));
+G.solidRoots = [old, ...great.solid, craft.body, craft.lost, wrecks];
 const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Fauna, Turret, Tank, Repair, Relics].map(M => M.make(G));
 
-G.touch = makeTouch([old], me, (x, z) => pitDepth(x, z) !== null, softKinds);
+// everything solid collides as the very shape you see: the wreck, the shuttle, towns, machines, the tank, heaps and camp roofs
+const soft = o => { for (let q = o; q; q = q.parent) { if (great.solid.includes(q)) return isTorn; if (q === old) return softKinds(o); } return null; };
+G.touch = makeTouch(G.solidRoots, { get p() { return G.mode === 'fly' ? fly : me.p; } }, (x, z, y) => pitDepth(x, z) !== null || craft.cabin(x, z, y), soft);
+craft.exact = (x, z, y) => G.touch.on(x, z, y); G.grounds.push((x, z, y) => G.touch.floor(x, z, y)); G.blocks.push((x, z, y) => G.touch.wall(x, z, y));
 
 /* ---- taking machines apart ---- */
 const partIndex = w => w.userData.parts.findIndex(p => !p.gone);
@@ -51,7 +55,7 @@ const fly = new T.Vector3(); let pace = 24;
 function dev(on, here) {
   if (S.opening) endOpening(); G.mount = null; document.body.classList.toggle('flying', on);
   if (on) { G.emit('leave'); if (!G.infinite) { G.infinite = true; G.emit('bag'); } G.mode = 'fly'; fly.copy(cam.position); $('hint').textContent = 'Dev mode. WASD fly, E up, Q down, Shift faster, scroll sets speed. /dev goes back, /here lands you here. Everything is free to build, upgrade and repair until you type /dev off.'; }
-  else { G.mode = 'play'; if (here) { me.p.set(fly.x, G.ground(fly.x, fly.z), fly.z); me.v.set(0, 0, 0); } }
+  else { G.mode = 'play'; if (here) { G.arrive(fly.x, fly.z, fly.y); } }
 }
 function flight(dt) {
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy[1] - G.pad.y, r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0] + G.pad.x, u = (keys.KeyE || keys.Space ? 1 : 0) - (keys.KeyQ ? 1 : 0), v = pace * (keys.ShiftLeft || keys.ShiftRight ? 4 : 1) * dt, c = Math.cos(me.pit);
@@ -62,7 +66,7 @@ const COMMANDS = {
   storm: () => G.stormNow?.(),
   god: () => { G.god = !G.god; G.toast(G.god ? 'Nothing can hurt you' : 'You can be hurt again'); },
   give: () => { for (const r in G.bag) if (!RES[r].big) G.bag[r] += 20; G.emit('bag'); G.toast('20 of everything small. /dev makes everything free'); },
-  go: id => { const t = id === 'ship' ? { x: craft.eye[0], z: craft.eye[1] - 7 } : PLACES.find(t => t.id === id); if (!t) return G.toast('Places: ship, ' + PLACES.map(t => t.id).join(', ')); if (G.mode === 'fly') fly.set(t.x, height(t.x, t.z) + 30, t.z + 60); else me.p.set(t.x, G.ground(t.x, t.z + (t.r || 0)), t.z + (t.r || 0)); },
+  go: id => { const t = id === 'ship' ? { x: craft.eye[0], z: craft.eye[1] - 7 } : PLACES.find(t => t.id === id); if (!t) return G.toast('Places: ship, ' + PLACES.map(t => t.id).join(', ')); if (G.mode === 'fly') fly.set(t.x, height(t.x, t.z) + 30, t.z + 60); else G.arrive(t.x, t.z + (t.r || 0)); },
 };
 $('cmd').addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape' || e.code === 'Enter') { const [c, a] = $('cmd').value.replace(/^\//, '').trim().toLowerCase().split(/\s+/); $('cmd').hidden = true; $('cmd').blur(); if (e.code === 'Enter' && c) COMMANDS[c] ? COMMANDS[c](a) : G.toast('Commands: /dev, /dev off, /here, /god, /give, /storm, /go city'); } });
 G.on('wheel', d => { if (G.mode === 'fly') pace = Math.max(3, Math.min(200, pace * (d > 0 ? .85 : 1.18))); });
@@ -85,11 +89,20 @@ for (const b of document.querySelectorAll('#touch button')) { const k = b.datase
 $('use').addEventListener('pointerdown', () => keys.KeyE = 1); for (const n of ['pointerup', 'pointercancel']) $('use').addEventListener(n, () => keys.KeyE = 0);
 { const pad = $('pad'), kn = $('knob'); const mv = e => { const r = pad.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.max(1, Math.hypot(x, y)); joy[0] = x / l; joy[1] = y / l; kn.style.transform = `translate(${joy[0] * 34}px,${joy[1] * 34}px)`; }; let on = 0; pad.addEventListener('pointerdown', e => { on = 1; pad.setPointerCapture(e.pointerId); mv(e); }); pad.addEventListener('pointermove', e => on && mv(e)); for (const n of ['pointerup', 'pointercancel']) pad.addEventListener(n, () => { on = 0; joy[0] = joy[1] = 0; kn.style.transform = ''; }); }
 
+let climb = null; function hoist(dt) { const c = climb; c.t += dt; const k = Math.min(1, c.t / c.T), up = Math.min(1, k * 1.5), on = Math.max(0, k * 1.6 - .6); me.p.set(c.a + (c.x - c.a) * on, c.b + (c.y - c.b) * up, c.c + (c.z - c.c) * on); me.v.set((c.x - c.a) * .8, 0, (c.z - c.c) * .8); if (k >= 1) { climb = null; me.g = true; } }
 function walk(dt) {
+  if (climb) return hoist(dt);
   let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0] + G.pad.x, z = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy[1] + G.pad.y; const l = Math.hypot(x, z), sp = (G.burden ? 5 * G.burden * (keys.ShiftLeft || keys.ShiftRight ? 1.35 : 1) : keys.ShiftLeft || keys.ShiftRight ? 10.5 : 5) * (G.input.aim ? .55 : 1); if (l > 1) { x /= l; z /= l; }
-  const c = Math.cos(me.yaw), s = Math.sin(me.yaw), k = 1 - Math.exp(-dt * (me.g ? 11 : 2.5)); me.v.x += ((x * c + z * s) * sp - me.v.x) * k; me.v.z += ((z * c - x * s) * sp - me.v.z) * k; me.v.y -= 15 * dt; const ox = me.p.x, oz = me.p.z; me.p.addScaledVector(me.v, dt);
-  for (const o of solidsNear(me.p.x, me.p.z)) { if (o.w && G.touch.on(o.x, o.z)) continue; const dx = me.p.x - o.x, dz = me.p.z - o.z, r = o.r + .4, d = Math.hypot(dx, dz); if (d < r && d > .001) { me.p.x = o.x + dx / d * r; me.p.z = o.z + dz / d * r; } }
-  const ok = (a, b) => craft.free(a, b) && !G.blocks.some(f => f(a, b, me.p.y)); if (!ok(me.p.x, me.p.z)) { const mx = me.p.x - ox, mz = me.p.z - oz, go = t => { const k = Math.max(.4, Math.cos(t)); return [ox + (mx * Math.cos(t) - mz * Math.sin(t)) * k, oz + (mx * Math.sin(t) + mz * Math.cos(t)) * k]; }, way = [.6, -.6, 1.15, -1.15, 1.6, -1.6].map(go).find(q => ok(...q)); if (way) { me.p.x = way[0]; me.p.z = way[1]; } else if (ok(me.p.x, oz)) me.p.z = oz; else if (ok(ox, me.p.z)) me.p.x = ox; else if (ok(ox, oz)) { me.p.x = ox; me.p.z = oz; } }
+  const c = Math.cos(me.yaw), s = Math.sin(me.yaw), k = 1 - Math.exp(-dt * (me.g ? 11 : 2.5)); me.v.x += ((x * c + z * s) * sp - me.v.x) * k; me.v.z += ((z * c - x * s) * sp - me.v.z) * k; me.v.y -= 15 * dt; const ox = me.p.x, oy = me.p.y, oz = me.p.z; me.p.addScaledVector(me.v, dt);
+  for (const o of solidsNear(me.p.x, me.p.z)) { if (o.w && G.touch.on(o.x, o.z)) continue; if (o.top !== undefined && me.p.y > o.top - .5) continue; const dx = me.p.x - o.x, dz = me.p.z - o.z, r = o.r + .4, d = Math.hypot(dx, dz); if (d < r && d > .001) { me.p.x = o.x + dx / d * r; me.p.z = o.z + dz / d * r; } }
+  const okAt = (a, b, y) => craft.free(a, b, y) && !G.blocks.some(f => f(a, b, y)), ok = (a, b) => okAt(a, b, me.p.y);
+  if (me.v.y > 0 && !okAt(ox, oz, me.p.y) && okAt(ox, oz, oy)) { me.p.y = oy; me.v.y = 0; }          // bumped your head
+  if (!ok(me.p.x, me.p.z)) {
+    // jump at a ledge, or walk into a low one, and you pull yourself up onto it
+    const mx = me.p.x - ox, mz = me.p.z - oz, ml = Math.hypot(mx, mz); if (ml > .002 && !G.burden && (!me.g || keys.Space)) { for (const r of [.55, .8, 1.1]) { const a = ox + mx / ml * r, b = oz + mz / ml * r, t = G.ground(a, b, me.p.y + 1.35); if (t > me.p.y + .35 && t < me.p.y + 1.95 && okAt(a, b, t + .02)) { climb = { a: ox, b: me.p.y, c: oz, x: a, y: t + .02, z: b, t: 0, T: .16 + (t - me.p.y) * .13 }; me.p.set(ox, me.p.y, oz); noise(.16, 700, 300, .10); return; } } }
+    const go = t => { const k = Math.max(.4, Math.cos(t)); return [ox + (mx * Math.cos(t) - mz * Math.sin(t)) * k, oz + (mx * Math.sin(t) + mz * Math.cos(t)) * k]; }, way = [.6, -.6, 1.15, -1.15, 1.6, -1.6].map(go).find(q => ok(...q)); if (way) { me.p.x = way[0]; me.p.z = way[1]; } else if (ok(me.p.x, oz)) me.p.z = oz; else if (ok(ox, me.p.z)) me.p.x = ox; else if (ok(ox, oz)) { me.p.x = ox; me.p.z = oz; }
+    else { let best = null; for (const r of [.3, .6, 1, 1.6, 2.4]) { for (let i = 0; i < 12 && !best; i++) { const a = ox + Math.cos(i * .5236) * r, b = oz + Math.sin(i * .5236) * r; if (ok(a, b)) best = [a, b]; } if (best) break; } if (best) { me.p.x = ox + (best[0] - ox) * Math.min(1, dt * 9); me.p.z = oz + (best[1] - oz) * Math.min(1, dt * 9); } }      // never stay stuck inside something
+  }
   const d = Math.hypot(me.p.x, me.p.z); if (d > WORLD_R) { me.p.x *= WORLD_R / d; me.p.z *= WORLD_R / d; }
   const g = G.ground(me.p.x, me.p.z, me.p.y); if (me.p.y <= g || (me.g && me.p.y < g + .35 && me.v.y <= 0)) { me.p.y = g; me.v.y = 0; me.g = true; } else me.g = false; if (me.g && keys.Space) { me.v.y = 6.6; me.g = false; }
   if (me.g) me.bob += Math.hypot(me.v.x, me.v.z) * dt * 1.5;

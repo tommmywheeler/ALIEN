@@ -665,7 +665,7 @@ export function blockedAt(x, z, y = 0) {
   const c = cells.get(ckey(x, z)); if (c) { for (const o of c.wall) if (y + 1.6 > o.y0 && y + .45 < o.y1 && local2(o, x, z, .38) !== null) return true; for (const o of c.floor) if (o.full) { const q = local2(o, x, z, 0); if (q !== null && topOf(o, q) > y + .62) return true; } }
   const d = pitDepth(x, z); return d !== null && pitGround(x, z) > y + .75;
 }
-const SOFT = new Set([6]), SOFT2 = new Set([CABLE, CLOTH]); export const softKinds = m => m === townStone || m === cityStone || m === cityStoneI ? SOFT : SOFT2;      // hanging cables and cloth never stop you
+export const softKinds = o => { const m = o.material; return m === townStone || m === cityStone || m === cityStoneI ? (P, A, i) => A[i[0] * 4] > 5.5 && A[i[0] * 4] < 6.5 : (P, A, i) => { const k = Math.floor(A[i[0] * 4] + .5); return k === CABLE || k === CLOTH; }; };      // hanging cables and cloth never stop you
 export const insideAt = (x, z) => (cells.get(ckey(x, z)) ?? NONE).room.some(o => local2(o, x, z, 0) !== null);
 // the circles in `solids` that could touch someone at x,z. Use it in place of looping over all of them
 const near9 = new Map(); let counted = 0; const empty = [], movers = [], hits = [];
@@ -982,7 +982,7 @@ export function ruins() {
   out.rush = id => { const P = PL.find(p => p.id === id); while (!P.done) slice(P, 50); };        // build a place at once
   let first = true; const light = makeLight(out); out.add(light);
   out.update = (dt, G) => {
-    const p = G.cam.position; if (first) { first = false; G.grounds.push((x, z, y) => G.touch?.on(x, z) ? G.touch.floor(x, z, y) : floorAt(x, z, y)); G.grounds.push((x, z) => islandGround(x, z)); G.blocks.push((x, z, y) => G.touch?.on(x, z) ? G.touch.wall(x, z, y) : blockedAt(x, z, y)); G.shelters.push(insideAt); const base = G.craft.ground; G.craft.ground = (x, z, ...r) => pitGround(x, z) ?? base.call(G.craft, x, z, ...r); light.game = G; }
+    const p = G.cam.position; if (first) { first = false; G.grounds.push((x, z, y) => G.touch?.on(x, z, y) ? null : floorAt(x, z, y)); G.grounds.push((x, z) => islandGround(x, z)); G.blocks.push((x, z, y) => G.touch?.on(x, z, y) ? false : blockedAt(x, z, y)); G.shelters.push(insideAt); const base = G.craft.ground; G.craft.ground = (x, z, ...r) => pitGround(x, z) ?? base.call(G.craft, x, z, ...r); light.game = G; }
     let next = null, nd = 1e9; for (const P of PL) { const d = Math.hypot(P.x - p.x, P.z - p.z), on = d < P.show; if (on !== (P.box.parent === out)) if (on) out.add(P.box); else { out.remove(P.box); P.box.traverse(o => o.geometry?.dispose()); } if (!P.done && d < P.start && d < nd) { nd = d; next = P; } P.d = d; if (on) P.flock?.update(G.cam); }
     if (next) { slice(next, nd < 460 ? 9 : 3.5); out.city = PL.at(-1).city ?? null; }
     for (const s of FARS) { const d = Math.hypot(s.x - p.x, s.z - p.z), near = d < s.range; s.near.visible = near; s.far.visible = !near; }

@@ -12,7 +12,7 @@ Then open http://localhost:8000. Opening `index.html` directly will not work, be
 
 ## How it goes
 
-You wake in a crashed shuttle beside the wreck of a huge starship. The shuttle is your way home. Cut scrap from the wreck, fix the buggy, build a base and grow food, then drive out over empty dunes to old towns and a great dead city. Aggressive animals live there: a few in each town, many in the city, round the parts you need. Big parts are carried one at a time or stacked in the back of the buggy. Repair all six systems and fly home.
+You wake in a crashed shuttle beside the wreck of a huge starship. The shuttle is your way home. Cut scrap from the wreck, fix the buggy, build a base anywhere (floors first, then walls, a bed and so on) and grow food, then drive out over empty dunes to old towns and a great dead city. Aggressive animals live there: a few in each town, many in the city, round the parts you need. Big parts are carried one at a time or stacked in the back of the buggy. Repair all six systems and fly home.
 
 Press `/` in the game for commands: `/dev` flies a free camera and makes everything free (`/dev off` ends that), `/here` lands you there, `/go city` jumps to a place, `/give`, `/god`, `/storm`.
 
@@ -25,7 +25,7 @@ Press `/` in the game for commands: `/dev` flies a free camera and makes everyth
 - `wild.js` and `relics.js` fill the desert. `world.js` and `machines.js` are the towns, the city and the salvage.
 - `species.js` has the seven kinds of animal, `anatomy.js` the tools they are built with, and `fauna.js` where they live and what they throw.
 - `props.js` has the models of things you pick up, `loot.js` small pickups, `carry.js` big parts and the buggy's load bed, `salvage.js` cutting up the wreck, `watertank.js` the tank.
-- `touchable.js` makes collisions from the visible shapes in the towns and city.
+- `touchable.js` makes collisions from the visible shapes of everything solid, so you can climb on it.
 - `turret.js` is the gun for the buggy. `pad.js` is the Xbox controller.
 - `buggy.js`, `base.js` and `gun.js` are the buggy, the camp and the rifle, each with a file for its models.
 - `opening.js` is the wake-up scene and the sounds. `hud.js` is the interface.

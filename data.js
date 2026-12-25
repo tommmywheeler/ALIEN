@@ -23,24 +23,20 @@ export const SHIP = [                         // what is broken on your shuttle,
   { id: 'visor',  name: 'Cockpit visor',    needs: { lens: 2, plate: 4 },              why: 'Cracked right through. Only glass as good as the old city made will hold.' },
   { id: 'engine', name: 'Main engine',      needs: { core: 1, coil: 1, coolant: 2 },   why: 'Torn off and lying in the sand. She needs a new drive.' },
 ];
-export const HUB = [                          // your camp hub. Place it anywhere, then upgrade it. r = how far from it you may build
-  { name: 'Shelter tent',  needs: { plate: 2 },                                 r: 22, info: 'A place to sleep. You wake here if you die. Build walls, roofs and grow beds round it.' },
-  { name: 'Field camp',    needs: { plate: 8, cable: 3 },                       r: 30, info: 'Adds a water condenser. Unlocks the workbench.' },
-  { name: 'Outpost',       needs: { plate: 12, girder: 1, circuit: 3 },         r: 40, info: 'Adds power and lights. Unlocks sun panels and the garage.' },
-  { name: 'Station',       needs: { plate: 18, panel: 2, circuit: 5 },          r: 52, info: 'A tall habitat with a radar that shows nearby finds.' },
-  { name: 'Colony',        needs: { alloy: 8, panel: 2, core: 1, lens: 2 },     r: 68, info: 'A glowing tower you can see from anywhere.' },
-];
-export const BUILD = [                        // base pieces, in menu order. lv = hub level needed
-  { id: 'floor',  name: 'Floor',      lv: 1, needs: { plate: 1 },              info: 'Everything else sits on floors.' },
-  { id: 'wall',   name: 'Wall',       lv: 1, needs: { plate: 1 },              info: 'Keeps the storms out.' },
-  { id: 'door',   name: 'Doorway',    lv: 1, needs: { plate: 1 },              info: 'Slides open when you walk up.' },
-  { id: 'roof',   name: 'Roof',       lv: 1, needs: { plate: 1 },              info: 'Snaps on top of walls.' },
-  { id: 'garden', name: 'Grow bed',   lv: 1, needs: { plate: 2 },              info: 'Plant a seed pod in it to grow ember fruit.' },
-  { id: 'lamp',   name: 'Lamp',       lv: 1, needs: { plate: 1 },              info: 'Light you can see from far away.' },
-  { id: 'crate',  name: 'Crates',     lv: 1, needs: { plate: 1 },              info: 'Makes the place feel lived in.' },
-  { id: 'bench',  name: 'Workbench',  lv: 2, needs: { plate: 3, cable: 1 },    info: 'Upgrade your suit and tools.' },
-  { id: 'solar',  name: 'Sun panel',  lv: 3, needs: { plate: 1, circuit: 1 },  info: 'Each one makes grow beds grow faster.' },
-  { id: 'garage', name: 'Garage',     lv: 3, needs: { plate: 5, circuit: 1 },  info: 'Upgrade the buggy.' },
+export const BUILD = [                        // everything you can build, in menu order. Floors go on the sand anywhere, the rest goes on or round them
+  { id: 'floor',  name: 'Floor',      needs: { plate: 1 },             info: 'Start here. Put it on open sand, anywhere you like.' },
+  { id: 'wall',   name: 'Wall',       needs: { plate: 1 },             info: 'Goes on the edge of a floor.' },
+  { id: 'door',   name: 'Doorway',    needs: { plate: 1 },             info: 'Slides open when you walk up.' },
+  { id: 'roof',   name: 'Roof',       needs: { plate: 1 },             info: 'Rests on walls. Keeps storms out.' },
+  { id: 'bed',    name: 'Bed',        needs: { plate: 3 },             info: 'Sleep to heal. You wake up here if you die.' },
+  { id: 'garden', name: 'Grow bed',   needs: { plate: 2 },             info: 'Plant a seed pod in it to grow ember fruit.' },
+  { id: 'water',  name: 'Water tap',  needs: { plate: 3 },             info: 'Clean water, straight out of the air.' },
+  { id: 'table',  name: 'Table',      needs: { plate: 2 },             info: 'Somewhere to sit down.' },
+  { id: 'bench',  name: 'Workbench',  needs: { plate: 4 },             info: 'Upgrade your suit and gun.' },
+  { id: 'lamp',   name: 'Lamp',       needs: { plate: 1 },             info: 'Light you can see from far away.' },
+  { id: 'crate',  name: 'Crates',     needs: { plate: 1 },             info: 'Makes the place feel lived in.' },
+  { id: 'solar',  name: 'Sun panel',  needs: { plate: 2 },             info: 'Each one makes grow beds grow faster.' },
+  { id: 'garage', name: 'Garage',     needs: { plate: 8 },             info: 'Upgrade the buggy, and call it home.' },
 ];
 export const UPGRADES = [                     // at: bench or garage
   { id: 'suit',   at: 'bench',  name: 'Suit seals',     max: 3, needs: { plate: 3, cable: 1 },     info: '+25 health' },

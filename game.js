@@ -4,7 +4,7 @@ import * as T from 'three';
 import { RES, SHIP, PLAYER } from './data.js';
 import { PLACES, CRASH, placeAt, fromCrash } from './sites.js';
 
-const KEY = 'dune-save-3';
+const KEY = 'dune-save-4';
 export function makeGame(base) {
   const subs = {}, G = {
     ...base,                                  // T scene cam me keys solids height fx snd U craft wrecks $ TOUCH
@@ -29,18 +29,20 @@ export function makeGame(base) {
     sheltered: () => !!G.mount || G.shelters.some(f => f(G.me.p.x, G.me.p.z)),
     // things worth marking once found. kind: town city ruin sign. Shown in the menu, and on the compass if pin
     finds: {}, found(id, name, x, z, kind = 'sign') { if (G.finds[id]) return; G.finds[id] = { name, x, z, kind }; G.emit('found', { id, name, kind, x, z }); },
-    respawn() { const s = G.spawn || { x: G.craft.eye[0], z: G.craft.eye[1] }; G.dead = false; G.hp = G.maxHp; G.food = Math.max(G.food, .5); G.water = Math.max(G.water, .6); G.shield = G.time + 4; G.mount = null; G.mode = 'play'; G.me.p.set(s.x, G.ground(s.x, s.z), s.z); G.me.v.set(0, 0, 0); G.emit('respawn'); },
+    respawn() { const s = G.spawn || { x: G.craft.eye[0], z: G.craft.eye[1] }; G.dead = false; G.hp = G.maxHp; G.food = Math.max(G.food, .5); G.water = Math.max(G.water, .6); G.shield = G.time + 4; G.mount = null; G.mode = 'play'; G.arrive(s.x, s.z, s.y); G.emit('respawn'); },
+    // put the player somewhere, with the ground there ready to stand on. y = roughly how high
+    arrive(x, z, y) { G.me.p.set(x, y ?? G.height(x, z) + 1, z); G.me.v.set(0, 0, 0); G.touch.rush(); G.tops?.rush(); G.me.p.y = G.ground(x, z, (y ?? G.height(x, z) + 1) + .4); G.me.g = true; },
     // --- things you can use with E --- {x,z | pos():{x,z}, r, label():string|'' , act(), hold?:seconds, face?:bool}. Returns a remove function
     use(u) { G.uses.push(u); return () => { const i = G.uses.indexOf(u); if (i >= 0) G.uses.splice(i, 1); }; },
     // ground height the player stands on, including floors: push (x,z,y)=>height|null into G.grounds, (x,z,y)=>true if solid into G.blocks
-    ground(x, z, y = 1e9) { let g = G.craft.ground(x, z); for (const f of G.grounds) { const v = f(x, z, y); if (v != null && v > g && v < y + .6) g = v; } return g; },
+    ground(x, z, y = 1e9) { let g = G.craft.ground(x, z, y); for (const f of G.grounds) { const v = f(x, z, y); if (v != null && v > g && v < y + .6) g = v; } return g; },
     toast(t) { if (t) G.emit('toast', t); },
     // --- shooting --- nearest alien along a ray. Returns { b, t, point, weak } or null
     ray(o, d, max = 200) { let best = null; for (const b of G.beasts) { if (b.dead || b.pos.distanceToSquared(o) > (max + 14) ** 2) continue; for (const s of b.spheres()) { const x = s.x - o.x, y = s.y - o.y, z = s.z - o.z, k = x * d.x + y * d.y + z * d.z; if (k < 0 && x * x + y * y + z * z > s.r * s.r) continue; const q = x * x + y * y + z * z - k * k; if (q > s.r * s.r) continue; const t = Math.max(0, k - Math.sqrt(s.r * s.r - q)); if (t < max && (!best || t < best.t || (s.weak && best.b === b && t < best.t + s.r))) best = { b, t, weak: !!s.weak }; } } if (best) best.point = o.clone().addScaledVector(d, best.t); return best; },
     // --- saving --- a module adds G.saves.name = { get(){return plain data}, set(data){} } before G.load()
-    save() { if (G.won || G.dead) return; try { localStorage.setItem(KEY, JSON.stringify({ v: 1, bag: G.bag, hp: G.hp, food: G.food, water: G.water, finds: G.finds, kills: G.kills, time: G.time, seen: G.seen, fixed: G.fixed, up: G.up, flags: G.flags, spawn: G.spawn, at: [G.me.p.x, G.me.p.z, G.me.yaw], mods: Object.fromEntries(Object.entries(G.saves).map(([k, s]) => [k, s.get()])) })); } catch { } },
+    save() { if (G.won || G.dead) return; try { localStorage.setItem(KEY, JSON.stringify({ v: 1, bag: G.bag, hp: G.hp, food: G.food, water: G.water, finds: G.finds, kills: G.kills, time: G.time, seen: G.seen, fixed: G.fixed, up: G.up, flags: G.flags, spawn: G.spawn, at: [G.me.p.x, G.me.p.z, G.me.yaw, G.me.p.y], mods: Object.fromEntries(Object.entries(G.saves).map(([k, s]) => [k, s.get()])) })); } catch { } },
     peek() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } },
-    load() { const d = G.peek(); if (!d || d.v !== 1) return false; for (const r in d.bag) if (RES[r] && !RES[r].big) G.bag[r] = d.bag[r]; for (const k of ['hp', 'food', 'water', 'finds', 'kills', 'time', 'seen', 'fixed', 'up', 'flags', 'spawn']) G[k] = d[k] ?? G[k]; G.maxHp = PLAYER.hp + 25 * (G.up.suit || 0); G.hp = Math.max(30, Math.min(G.hp, G.maxHp)); for (const [k, s] of Object.entries(G.saves)) if (d.mods?.[k] !== undefined) try { s.set(d.mods[k]); } catch (e) { console.warn('save part', k, e); } G.me.p.set(d.at[0], G.ground(d.at[0], d.at[1]), d.at[1]); G.me.yaw = d.at[2]; G.emit('bag'); return true; },
+    load() { const d = G.peek(); if (!d || d.v !== 1) return false; for (const r in d.bag) if (RES[r] && !RES[r].big) G.bag[r] = d.bag[r]; for (const k of ['hp', 'food', 'water', 'finds', 'kills', 'time', 'seen', 'fixed', 'up', 'flags', 'spawn']) G[k] = d[k] ?? G[k]; G.maxHp = PLAYER.hp + 25 * (G.up.suit || 0); G.hp = Math.max(30, Math.min(G.hp, G.maxHp)); for (const [k, s] of Object.entries(G.saves)) if (d.mods?.[k] !== undefined) try { s.set(d.mods[k]); } catch (e) { console.warn('save part', k, e); } G.arrive(d.at[0], d.at[1], d.at[3]); G.me.yaw = d.at[2]; G.emit('bag'); return true; },
     wipe() { try { localStorage.removeItem(KEY); } catch { } },
   };
   let auto = 0, hold = 0, was = false;
@@ -61,19 +63,21 @@ export function makeGame(base) {
   const LIST = [
     ['scan', 'Look over your shuttle', () => 'She came through the crash better than anything else here. She is your way home', () => F().scanned, CRASH],
     ['scrap', 'Gather scraps from the sand', () => `${Math.min(6, F().scraps || 0)} of 6`, () => (F().scraps || 0) >= 6, null],
-    ['cut', 'Cut metal from the great wreck', () => 'Walk up to her torn hull, or any heap of wreckage, and hold E', () => F().cut, { x: -20, z: 62 }],
+    ['cut', 'Cut metal from the great wreck', () => 'Walk up to her torn hull, or any heap of wreckage, and hold E', () => F().cut, { x: -6, z: 44 }],
     ['buggy', 'Fix the buggy', () => 'It fell out of the cargo bay. It needs hands, not parts', () => F().buggy, () => G.buggyAt || CRASH],
     ['haul', 'Load something big into the buggy', () => 'You can only carry one big part at a time. The buggy takes eight', () => F().hauled, null],
     ['fix1', 'Patch up the shuttle', () => 'Bring the parts to her, or park the loaded buggy beside her', () => fixes() >= 1, CRASH],
-    ['hub', 'Choose a place to live', () => 'Press B and put your camp anywhere you like', () => F().hub >= 1, null],
+['floor', 'Put down a floor', () => 'Press B and look at open sand, anywhere you like. A floor costs 1 scrap', () => F().built_floor, null],
+    ['house', 'Give it walls and a roof', () => 'Press B. Each wall, doorway and roof costs 1 scrap', () => F().built_wall && F().built_roof, () => G.base()],
+    ['bed', 'Build a bed', () => 'It costs 3 scrap. You wake up there if you die', () => F().built_bed, () => G.base()],
     ['sign', 'Drive out and look for signs of life', () => `${Math.round(F().far || 0)} m from the crash so far`, () => kinds('sign') >= 1, null],
     ['signs', 'Follow the old wires', () => `${kinds('sign')} of 5 signs found`, () => kinds('sign') >= 5 || kinds('town'), null],
     ['town', 'Find where the wires lead', () => 'Somebody lived out here once', () => kinds('town') >= 1, null],
-    ['hub2', 'Upgrade your camp', () => 'Use the hub to see what it needs', () => F().hub >= 2, () => G.spawn],
+    ['bench', 'Build a workbench', () => 'Use it to upgrade your suit and gun', () => F().built_bench, () => G.base()],
     ['fix2', 'Repair two parts of the shuttle', () => 'Inspect a part to see what it needs', () => fixes() >= 2, CRASH],
-    ['garden', 'Grow something and eat it', () => 'Towns have old seed pods', () => F().ate, () => G.spawn],
+    ['garden', 'Grow something and eat it', () => 'Build a grow bed and plant a seed pod. Two lie near the crash', () => F().ate, () => G.base()],
     ['city', 'Find the great city', () => 'The people of the towns came from somewhere bigger', () => kinds('city') >= 1, null],
-    ['hub3', 'Turn your camp into an outpost', () => 'Upgrade the hub again', () => F().hub >= 3, () => G.spawn],
+    ['garage', 'Build a garage', () => 'It makes the buggy faster', () => F().built_garage, () => G.base()],
     ['fix4', 'Repair four parts of the shuttle', () => `${fixes()} of 4`, () => fixes() >= 4, CRASH],
     ['fixall', 'Repair the rest of the shuttle', () => `${fixes()} of ${SHIP.length}`, () => fixes() >= SHIP.length, CRASH],
     ['go', 'Fly home', () => 'Sit in the pilot seat and leave this place', () => G.won, CRASH],
