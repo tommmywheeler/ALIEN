@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { U, mat, height, field, regionAt, toRoute, ROUTES, patchSand, shadowsDirty } from './ink.js';
 import { Kit, skin, SHELL, DARK, CABLE, BOARD, GLOW, LENS, VENT, SAND, GOLD, TANK, FLOOR, AMBER } from './machines.js';
-import { CRASH, QUIET, SIGNS, WORLD_R, PLACES, fromCrash } from './sites.js';
+import { CRASH, QUIET, SIGNS, WORLD_R, PLACES, LANDS, fromCrash } from './sites.js';
 
 const PI = Math.PI, S = Math.sin, C = Math.cos, cl = v => Math.min(1, Math.max(0, v)), ez = t => (t = cl(t), t * t * (3 - 2 * t)), mix = (a, b, t) => a + (b - a) * t;
 const dice = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -115,7 +115,7 @@ export function layout() {
   for (const q of ROUTES) { const n = q.kind === 'wire' ? 4 : 2; for (let i = 0; i < q.pts.length - 1; i += n) { const j = Math.min(q.pts.length - 1, i + n), m = q.pts[i + j >> 1]; out.push({ kind: q.kind, q, i, j, x: m[0], z: m[1], near: q.kind === 'wire' ? 560 : 520 }); } }
   // natural scenes: about one every 350 m, a few gaps, none close to anything built
   const cell = 315, N = Math.ceil(WORLD_R / cell), last = {}; for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) { const x = (i + (r() - .5) * .7) * cell, z = (j + (r() - .5) * .7) * cell, a = r(), b = r(), y = r() * 6.283, s = r(); if (a > .80 || fromCrash(x, z) < 270 || !clear(x, z, 30) || toRoute(x, z).d < 24 || signs.some(g => Math.hypot(g.x - x, g.z - z) < 26)) continue; const reg = regionAt(x, z), set = WHERE[reg]; let c = Math.floor(b * set.length); if (set[c] === last[j]) c = (c + 1) % set.length; last[j] = set[c]; out.push({ kind: 'nature', type: set[c], x, z, yaw: y, k: (.8 + s * s * .9), near: 480 }); }
-  return { all: out, signs };
+  return { all: out.filter(o => o.kind !== 'nature' || !LANDS.some(L => Math.hypot(L.x - o.x, L.z - o.z) < L.r + 24)), signs };
 }
 
 /* ---------- wire lines and the road, built for the exact ground they cross ---------- */

@@ -30,3 +30,14 @@ export function pitDepth(x, z) {              // metres below the natural ground
   let a = (Math.atan2(dx, dz) - PIT.a) / 6.28318; a -= Math.floor(a); const u = Math.min(PIT.turns, (PIT.R - r) / (PIT.R - PIT.floor) * PIT.turns), t = u - a, n = Math.floor(t), k = Math.max(0, (t - n - .7) / .3), at = m => Math.min(PIT.turns, Math.max(0, m + a)) * PIT.drop;
   return at(n) + (at(n + 1) - at(n)) * k;
 }
+// the great landmarks (lands.js). r = how much ground they cover
+export const LANDS = [
+  { id: 'gate',    name: 'The Old Gate',      x: -36,   z: -407,  r: 45 },
+  { id: 'ribs',    name: 'The Long Sleeper',  x: -659,  z: -190,  r: 52 },
+  { id: 'stair',   name: 'Giant\'s Stairs',   x: 592,   z: -218,  r: 64 },
+  { id: 'split',   name: 'Whistling Gap',     x: 600,   z: 731,   r: 74 },
+  { id: 'needles', name: 'The Aunts',         x: -1156, z: 89,    r: 45 },
+  { id: 'table',   name: 'Table Rock',        x: 1,     z: -1484, r: 80 },
+  { id: 'crater',  name: 'Fallen Star',       x: 1737,  z: 248,   r: 122 },
+  { id: 'sleeper', name: 'The Dreamer',       x: -636,  z: 1753,  r: 46 },
+];

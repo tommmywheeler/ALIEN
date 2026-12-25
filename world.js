@@ -58,7 +58,7 @@ export class Sand extends T.Group {
           void main(){ vec2 g=position.xz; vec2 w=c+g*s; vec2 d=abs(g)/64.; float k=clamp((max(d.x,d.y)-.72)/.17,0.,1.);
             w-=mod(g,2.)*s*k; w=snap(w,s*(1.+k)); vW=vec3(w.x,dune(w),w.y); vec4 v=viewMatrix*vec4(vW,1.); vZ=-v.z; gl_Position=projectionMatrix*v; }`,
         fragmentShader: COMMON + OUT + sandFrag });
-      const o = new T.Mesh(i ? g1 : g0, m); o.frustumCulled = false; this.add(o); this.L.push(o);
+      const o = new T.Mesh(i ? g1 : g0, m); o.frustumCulled = false; o.isSand = i + 1; this.add(o); this.L.push(o);
     }
   }
   follow(p) { for (const o of this.L) { const u = o.material.uniforms, s = u.s.value * 2; u.c.value.set(Math.round(p.x / s) * s, Math.round(p.z / s) * s); } }
@@ -125,9 +125,9 @@ void main(){
   c=mix(c,vec3(.085,.06,.16),max(ht*.85,h2*.6)*(.18+.82*f)*step(k,4.5));
   c=mix(c,c*1.22+vec3(.03,.01,.03),pen(x*1.4+.5,.13,13.)*.45*f);
   // cracks: straight-sided, one or two to a face
-  float cf=f*step(k,4.5), ca=u+(h1(vec2(sd,3.))-.5)*2.6+(z1(v*.8,sd)-.5)*1.5+(z1(v*2.9,sd+3.)-.5)*.34, cb=v-2.+(z1(u*.9,sd+5.)-.5)*1.7+(z1(u*3.3,sd+8.)-.5)*.3-3.7*floor((v)/3.7);
+  float cf=f*step(k,4.5); if(cf>0.){ float ca=u+(h1(vec2(sd,3.))-.5)*2.6+(z1(v*.8,sd)-.5)*1.5+(z1(v*2.9,sd+3.)-.5)*.34, cb=v-2.+(z1(u*.9,sd+5.)-.5)*1.7+(z1(u*3.3,sd+8.)-.5)*.3-3.7*floor((v)/3.7);
   float cw=.028*smoothstep(.36,.62,dirt)+.002; c=mix(c,vec3(.08,.05,.15),max(th(ca,cw)*step(.38,dirt),th(cb,cw)*step(.47,dirt)*step(u*sign(sd-.5),.4))*.9*cf);
-  if(k<.5||k>.5&&k<2.5){ float H=k<.5?3.1:2.3, row=floor((v+vP.w)/H), j=th(fract((v+vP.w)/H)*H-.03,.02)*step(.3,h1(vec2(row,sd)))*step(.35,gate); c=mix(c,vec3(.12,.08,.2),j*.7*cf); }
+  if(k<.5||k>.5&&k<2.5){ float H=k<.5?3.1:2.3, row=floor((v+vP.w)/H), j=th(fract((v+vP.w)/H)*H-.03,.02)*step(.3,h1(vec2(row,sd)))*step(.35,gate); c=mix(c,vec3(.12,.08,.2),j*.7*cf); } }
   float g=0.;
   if(k>.5&&k<1.5&&abs(n.y)<.8){ // skin of plates: some gone, some vents, some screens
       vec2 G=vec2(2.6,3.2), y=vec2(u+1.3,v+vP.w)/G, id=floor(y), q=(y-id-.5)*G; float r=h1(id+sd*17.), r2=h1(id.yx+sd*31.+3.), jag=(z1(q.x*2.3+q.y*1.7,r)-.5)*.5*step(.5,r2), ff=.35+.65*f;
@@ -154,6 +154,8 @@ void main(){
 // hz = how thick the air is, and the distances over which it melts into the sky
 const airStone = (hz, a, b) => AIR + stoneSrc.replace(/1\.-exp\(-pow\(vZ\/\d+\.,1\.4\)\)/g, hz).replace('  float k=vP.x', `  melt(vZ,${a}.,${b}.); float k=vP.x`).replace('mix(vec3(1.,.86,.42),vec3(.90,.70,.80),hz*.6)', 'mix(vec3(1.,.86,.42),skyAt(vW),hz*.75)').replace('mix(c,mix(vec3(.83,.60,.90),vec3(.64,.51,.92),smoothstep(0.,70.,vW.y)),hz*.92)', 'mix(c,skyAt(vW),hz*.95)');
 const townStone = mat(airStone('1.-exp(-pow(vZ/470.,1.4))', 640, 720)), digStone = townStone, cityStone = mat(airStone('cityAir(vZ,vW.y)', 1650, 1950)), cityStoneI = mat(airStone('cityAir(vZ,vW.y)', 1650, 1950), {}, { vertexShader: INST(VERT) });
+// what towns and the city are painted with, so main.js can have the graphics card get ready for them before you arrive: [material, drawn as many copies?]
+export const paints = () => [[townStone, 0], [townSkin, 0], [cityStone, 0], [citySkin, 0], [cityStoneI, 1], [citySkin, 1]];
 
 class Geo {
   constructor() { this.p = []; this.a = []; this.i = []; this.off = 0; }

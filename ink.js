@@ -9,7 +9,10 @@ export const SUN = new T.Vector3(.80, .40, -.42).normalize();
 export const U = {                            // uniforms every material shares
   uTime: { value: 0 }, uSun: { value: SUN }, uPx: { value: 1 }, uHi: { value: 0 },      // uHi: white outline on this object when it is nearer than this many metres
   uS0: { value: null }, uS1: { value: null }, uM0: { value: new T.Matrix4() }, uM1: { value: new T.Matrix4() },
-  uDune: { value: null }, uField: { value: null },
+  uDune: { value: null }, uField: { value: null }, uAny: { value: 0 },      // uAny: 1 when something with a white outline was drawn this frame
+  uNz: { value: (() => { const N = 256, v = new Uint8Array(N * N), d = new Uint8Array(N * N * 4); let q = 0x2f6b1d5; for (let i = 0; i < N * N; i++) { q ^= q << 13; q ^= q >>> 17; q ^= q << 5; v[i] = q >>> 11; }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = (i + 1) & 255, b = ((j + 1) & 255) * N; d.set([v[j * N + i], v[j * N + a], v[b + i], v[b + a]], (j * N + i) * 4); }
+    const t = new T.DataTexture(d, N, N); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t; })() },
   uStorm: { value: 0 }, uGrit: { value: 0 },                                  // dust in the air 0 to 1, and how much of it blows past your visor
   uWall: { value: new T.Vector4(1, 0, 0, 0) },                               // a dust wall on its way: direction to it (x, z), metres to it, how solid
   uScan: { value: new T.Vector4(0, 0, 0, 0) },                               // the scanner's ring: middle x, z, radius, strength
@@ -111,14 +114,13 @@ export function normalAt(x, z, e = .6, out = new T.Vector3()) {
 
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2D;
-uniform float uTime, uPx, uHi; uniform vec3 uSun; uniform sampler2D uS0, uS1, uDune, uField; uniform mat4 uM0, uM1;
+uniform float uTime, uPx, uHi; uniform vec3 uSun; uniform sampler2D uS0, uS1, uDune, uField, uNz; uniform mat4 uM0, uM1;
 float h1(vec2 p){ p-=1024.*floor(p/1024.+.5); p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float h3(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
-float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
-float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec2 e=vec2(0,1);
-  return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),
-             mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+1.),f.x),f.y),f.z); }
+// noise out of a small picture: each texel holds the four corners of its cell, so one look does the work of four hashes
+float n2(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec4 c=texelFetch(uNz,ivec2(i)&255,0); c.xy=mix(c.xz,c.yw,f.x); return mix(c.x,c.y,f.y); }
+float n3(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); ivec2 k=ivec2(i.xy)+ivec2(37,113)*int(i.z);
+  vec4 c=mix(texelFetch(uNz,k&255,0),texelFetch(uNz,(k+ivec2(37,113))&255,0),f.z); c.xy=mix(c.xz,c.yw,f.x); return mix(c.x,c.y,f.y); }
 float fb2(vec2 p){ return n2(p)*.55+n2(p*2.1+7.)*.3+n2(p*4.3+3.)*.15; }
 const float REPOSE=1.7;
 float prof(float f,float w){ if(f<=1.-w){ float x=f/(1.-w); return x*x*(1.5-.5*x); } float x=(1.-f)/w; return 1.15*x*x/(x+.15); }
@@ -253,15 +255,16 @@ void main(){
   vec4 w=modelMatrix*q, w0=w; vW=w.xyz; vN=mat3(modelMatrix)*n;
   vec4 v=viewMatrix*w; v=modelViewMatrix*q+viewMatrix*vec4(w.xyz-w0.xyz,0.); vZ=-v.z; gl_Position=projectionMatrix*v;      // two steps, so nothing trembles 4 km from the middle
 }`;
-export const mat = (frag, extra = {}, o = {}) => new T.ShaderMaterial({
+const marksHi = function (r, s, c, g, o) { if (this.uniforms.uHi.value > 0 && o.count !== 0) U.uAny.value = 1; };
+export const mat = (frag, extra = {}, o = {}) => { const m = new T.ShaderMaterial({
   glslVersion: T.GLSL3, side: T.DoubleSide, uniforms: { ...U, ...extra }, vertexShader: VERT,
-  fragmentShader: COMMON + OUT + `in vec4 vP; in float vId, vZ; in vec3 vR, vW, vN;\n` + frag, ...o });
+  fragmentShader: COMMON + OUT + `in vec4 vP; in float vId, vZ; in vec3 vR, vW, vN;\n` + frag, ...o }); if (extra.uHi) m.onBeforeRender = marksHi; return m; };
 
 // ---- shadow maps: a sharp one round the player, and a wide one that is redrawn now and then as the player travels ----
 let stale = true; export const shadowsDirty = () => { stale = true; };      // call after adding or removing something big that stands still
 export class Shadows {
   constructor(r) {
-    this.r = r; this.drawn = -9;
+    this.r = r; this.drawn = -9; this.tick = 0; this.last = new T.Vector3(0, 1e9, 0);
     this.m = new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: VERT, fragmentShader: 'void main(){gl_FragColor=vec4(1.);}' });
     this.near = this.make(3072, 36);
     this.far = this.make(4096, 600, 2048, 330, 900, 1800); this.far.c = new T.Vector3(1e9, 0, 0);        // 1200 m across the light, 1600 m along it
@@ -273,7 +276,8 @@ export class Shadows {
     return { rt, cam, half, n, back };
   }
   draw(scene, s, at, M) {
-    if (s === this.near) this.follow(scene, at); else { s.c.copy(at); this.drawn = U.uTime.value; stale = false; }
+    // the sharp map covers 72 m, so it can lag a step behind: every other frame is plenty, and it never shows
+    if (s === this.near) { this.follow(scene, at); if (++this.tick & 1 && this.last.distanceToSquared(at) < 9) return; this.last.copy(at); } else { s.c.copy(at); this.drawn = U.uTime.value; stale = false; }
     const st = 2 * s.half / s.n, far = s === this.far, c = new T.Vector3(Math.round(at.x / st / 8) * st * 8, far ? height(at.x, at.z) : at.y, Math.round(at.z / st / 8) * st * 8), hid = [];
     if (far) for (const o of scene.children) if (o.visible && o.userData.moves) { o.visible = false; hid.push(o); }      // things that drive about would leave their shadow behind
     s.cam.position.copy(c).addScaledVector(SUN, s.back); s.cam.lookAt(c); s.cam.updateMatrixWorld();
@@ -290,7 +294,8 @@ export class Shadows {
 // ---- full-screen passes ----
 const tri = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
 const cam0 = new T.Camera();
-export function pass(r, m, rt) { const s = new T.Scene(), q = new T.Mesh(tri, m); q.frustumCulled = false; s.add(q); r.setRenderTarget(rt); r.render(s, cam0); r.setRenderTarget(null); }
+const passes = new Map();
+export function pass(r, m, rt) { let s = passes.get(m); if (!s) { s = new T.Scene(); const q = new T.Mesh(tri, m); q.frustumCulled = false; s.add(q); s.matrixWorldAutoUpdate = false; passes.set(m, s); } r.setRenderTarget(rt); r.render(s, cam0); r.setRenderTarget(null); }
 const FV = 'varying vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
 
 // Where one dune throws a shadow over the next. The picture covers 1600 m and wraps round like wallpaper, so shaders read it
@@ -325,10 +330,10 @@ export class Ink {
     this.rt = new T.WebGLRenderTarget(4, 4, { count: 2, samples: 4, type: T.HalfFloatType, minFilter: T.LinearFilter });
     this.rt.textures[0].type = T.UnsignedByteType; this.rt.textures[1].minFilter = this.rt.textures[1].magFilter = T.LinearFilter;
     this.m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, vertexShader: FV,
-      uniforms: { a: { value: this.rt.textures[0] }, g: { value: this.rt.textures[1] }, uPx: U.uPx, res: { value: new T.Vector2() }, uTime: U.uTime, uSun: U.uSun, uStorm: U.uStorm, uGrit: U.uGrit, uWall: U.uWall, uScan: U.uScan, uRay: { value: new T.Matrix3() }, uEye: { value: new T.Vector3() } },
-      fragmentShader: `precision highp float; in vec2 vU; out vec4 o; uniform sampler2D a,g; uniform vec2 res; uniform float uPx, uTime, uStorm, uGrit; uniform vec4 uWall, uScan; uniform vec3 uSun, uEye; uniform mat3 uRay;
+      uniforms: { a: { value: this.rt.textures[0] }, g: { value: this.rt.textures[1] }, uPx: { value: 1 }, uNz: U.uNz, uAny: U.uAny, res: { value: new T.Vector2() }, uTime: U.uTime, uSun: U.uSun, uStorm: U.uStorm, uGrit: U.uGrit, uWall: U.uWall, uScan: U.uScan, uRay: { value: new T.Matrix3() }, uEye: { value: new T.Vector3() } },
+      fragmentShader: `precision highp float; in vec2 vU; out vec4 o; uniform sampler2D a,g,uNz; uniform vec2 res; uniform float uPx, uTime, uStorm, uGrit, uAny; uniform vec4 uWall, uScan; uniform vec3 uSun, uEye; uniform mat3 uRay;
       float h1(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-      float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
+      float n2(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec4 c=texelFetch(uNz,ivec2(i)&255,0); c.xy=mix(c.xz,c.yw,f.x); return mix(c.x,c.y,f.y); }
       float edge(vec2 u,vec2 d,vec4 c){ vec4 p=texture(g,u+d),q=texture(g,u-d); if(min(c.w,min(p.w,q.w))<-.2) return .10;   // loose sand gets no outline
         float z=abs(p.z+q.z-2.*c.z)/max(max(c.z,max(p.z,q.z)),1e-5);
         float n=length(p.xy-c.xy)+length(q.xy-c.xy);
@@ -362,7 +367,7 @@ export class Ink {
         float keep=max(col.a,max(texture(a,u+vec2(w,0)*px).a,texture(a,u-vec2(w,0)*px).a));
         vec3 ink=vec3(.10,.055,.15);
         vec3 k=mix(col.rgb,mix(col.rgb*vec3(.72,.66,.86),ink,keep),e*(.25+.75*keep));
-        { float hi=0.; for(int i=0;i<8;i++){ float a=float(i)*.7854; hi=max(hi,texture(g,vU+vec2(cos(a),sin(a))*px*2.6*uPx).w); } if(hi>300.&&texture(g,vU).w<300.) k=mix(k,vec3(1.),.96); }      // a white line round anything you can pick up or use
+        if(uAny>.5){ float hi=0.; for(int i=0;i<8;i++){ float a=float(i)*.7854; hi=max(hi,texture(g,vU+vec2(cos(a),sin(a))*px*2.6*uPx).w); } if(hi>300.&&texture(g,vU).w<300.) k=mix(k,vec3(1.),.96); }      // a white line round anything you can pick up or use
         vec3 ray=uRay*vec3(vU*2.-1.,1.); float vz=c.z<=0.?1e5:8./c.z;
         if(uScan.w>0.&&c.z>0.) k=scan(k,uEye+ray*vz,vz); if(uWall.w>0.) k=wall(k,ray,vz); if(uStorm>0.) k=storm(k,ray,vz,vU*res/uPx);
         vec2 s=vU*res/uPx; float gr=h1(floor(s))*.6+n2(s*.45)*.4-.5;         // paper grain
@@ -370,7 +375,9 @@ export class Ink {
         vec2 v=vU-.5; k*=1.-dot(v,v)*.22;
         o=vec4(k,1.); }` });
   }
-  size(w, h, px) { this.rt.setSize(w, h); this.m.uniforms.res.value.set(w, h); U.uPx.value = px; }
+  // w x h is the picture you see, where the ink is drawn; k says how much smaller the painted scene under it may be
+  size(w, h, k = 1) { const a = Math.max(2, Math.round(w * k)), b = Math.max(2, Math.round(h * k)); this.rt.setSize(a, b); this.m.uniforms.res.value.set(w, h); this.m.uniforms.uPx.value = Math.max(.6, h / 860); U.uPx.value = Math.max(.6, b / 860); }
+  smooth(n) { if (this.rt.samples !== n) { this.rt.dispose(); this.rt.samples = n; } }
   render(scene, cam) { const u = this.m.uniforms, e = cam.matrixWorld.elements, t = Math.tan(cam.fov * Math.PI / 360) / cam.zoom, a = t * cam.aspect; u.uEye.value.set(e[12], e[13], e[14]); u.uRay.value.set(e[0] * a, e[4] * t, -e[8], e[1] * a, e[5] * t, -e[9], e[2] * a, e[6] * t, -e[10]);
-    this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(scene, cam); pass(this.r, this.m, null); }
+    U.uAny.value = 0; this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(scene, cam); pass(this.r, this.m, null); }
 }

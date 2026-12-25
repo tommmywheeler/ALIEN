@@ -72,8 +72,8 @@ void main(){
                               // low sun catches the edges gold
   o=mix(o,mix(gold*vec3(.62,.50,.62),gold,clamp(s*.5+smoothstep(.1,.5,l)*.6,0.,1.)),clamp(g,0.,1.)*(k==0.?.92:.8)*(.35+.65*far));
   o=mix(o,vec3(.10,.06,.16),ink*(.35+.45*far));
-  float h=pen((vR.y*1.5+vR.x*1.1+vR.z*.7)*1.4+nz*.5,.30,7.)*smoothstep(.36,.56,n3(vR*2.2+4.)); o=mix(o,vec3(.10,.06,.16),h*(sh*.55+ha*.32+(1.-s)*.15)*far*(k==2.?.3:1.));
-  float cr=abs(n3(vR*1.7+sd*5.)-.5); if(k<1.5) o=mix(o,vec3(.12,.07,.19),(1.-smoothstep(0.,.008+fwidth(cr),cr))*.8*far*step(.52,nf*.5+nz*.5));
+  if(far>0.){ float h=pen((vR.y*1.5+vR.x*1.1+vR.z*.7)*1.4+nz*.5,.30,7.)*smoothstep(.36,.56,n3(vR*2.2+4.)); o=mix(o,vec3(.10,.06,.16),h*(sh*.55+ha*.32+(1.-s)*.15)*far*(k==2.?.3:1.));
+  if(k<1.5){ float cr=abs(n3(vR*1.7+sd*5.)-.5); o=mix(o,vec3(.12,.07,.19),(1.-smoothstep(0.,.008+fwidth(cr),cr))*.8*far*step(.52,nf*.5+nz*.5)); } }
   float du=smoothstep(.60,.66,n.y*.75+(nz-.5)*.55+(nf-.5)*.12); if(k!=5.&&k!=4.&&k!=10.){ o=mix(o,mix(vec3(.50,.25,.42),mix(vec3(.90,.45,.48),vec3(1.,.80,.44),smoothstep(.45,.55,sun)),s),du*.92); id+=du*.05; }  // sand on top
   if(k==10.){ float w=smoothstep(.50,.55,n3(vec3(vW.xz*.42,3.))*.72+n3(vec3(vW.xz*1.7,8.))*.34); vec3 sa=mix(vec3(.45,.235,.42),mix(vec3(.90,.44,.48),vec3(.97,.56,.46),smoothstep(.45,.55,sun)),s); o=mix(o,sa,w); }
   if(k==4.){ float ph=fract(vP.w*.5+sd)*40., am=step(.5,vP.w), T=uTime; float fl=.62+.38*step(.35,n2(vec2(T*7.+ph,ph))); fl*=.55+.45*smoothstep(.22,.4,n2(vec2(T*.9,ph+3.)));      // failing light
@@ -92,7 +92,7 @@ export const INST = v => v.replace('vId+=float(gl_InstanceID)*.13;', 'float q0=f
 const airy = (src, hz, a, b) => AIR + src.replace('float hz=1.-exp(-pow(vZ/520.,1.3))', `melt(vZ,${a},${b}); float hz=${hz}`).replace('o=mix(o,vec3(.80,.55,.86),hz*.85);', 'o=mix(o,skyAt(vW),hz*.94);');
 export const townSkin = mat('#define BIG\n' + airy(skinSrc, '1.-exp(-pow(vZ/470.,1.4))', '640.', '720.'), {}, sway);
 export const citySkin = mat('#define BIG\n' + airy(skinSrc, 'cityAir(vZ,vW.y)', '1650.', '1950.'), {}, { vertexShader: INST(sway.vertexShader) });
-export const skin = mat(skinSrc, {}, sway), bigSkin = mat('#define BIG\n' + skinSrc, {}, sway);      // BIG: the same for walls and towers, lighter in shade, gold only where the sun hits square on
+export const skin = mat(skinSrc, {}, sway), bigSkin = mat('#define BIG\n' + skinSrc, {}, sway);
 
 /* ---------- geometry kit ---------- */
 export const M4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), Array.isArray(s) ? V(...s) : V(s, s, s));

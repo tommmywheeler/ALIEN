@@ -1,7 +1,7 @@
 // Puts the game together: world, player, input, and the order things happen in each frame.
 import * as T from 'three';
 import { U, Ink, Shadows, bakeDuneShadow, shadowsDirty, height, mat } from './ink.js';
-import { Sand, sky, ruins, solids, solidsNear, softKinds } from './world.js';
+import { Sand, sky, ruins, solids, solidsNear, softKinds, paints } from './world.js';
 import { ship } from './ship.js';
 import { makeOpening } from './opening.js';
 import { machines, strip } from './machines.js';
@@ -10,14 +10,21 @@ import { WORLD_R, PLACES, pitDepth } from './sites.js';
 import * as Hud from './hud.js'; import * as Loot from './loot.js'; import * as Wild from './wild.js'; import * as Buggy from './buggy.js';
 import { makePad } from './pad.js';
 import { mothership, isTorn } from './mothership.js';
-import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
+import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
 
 const $ = i => document.getElementById(i), cv = $('view'), R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
 R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false;
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .05, 4000), ink = new Ink(R), sh = new Shadows(R), sand = new Sand(), sk = sky(), old = ruins();
+// Near things first, so whatever they hide is never painted. The sand goes after everything that stands on it.
+{ const c = new T.Vector3(), s = new T.Vector3(), near = o => { const g = o.geometry; if (!g.boundingSphere) return o.frustumCulled ? 0 : 5; s.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); return s.distanceTo(c) - g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis(); };
+  let f = -1; R.setOpaqueSort((a, b) => { if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder; if (f !== R.info.render.frame) { f = R.info.render.frame; c.setFromMatrixPosition(cam.matrixWorld); }
+    const p = a.object, q = b.object; if (p.sortAt !== f) { p.sortAt = f; p.sortBy = p.isSand ? 1e6 + p.isSand : near(p); } if (q.sortAt !== f) { q.sortAt = f; q.sortBy = q.isSand ? 1e6 + q.isSand : near(q); } return p.sortBy - q.sortBy || a.id - b.id; }); }
 scene.add(sand, old, sk, cam); const craft = ship(scene), wrecks = machines(); scene.add(wrecks);
 let scale = 1, baseFov = 62;
-function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2) * scale; R.setPixelRatio(d); R.setSize(w, h, false); cam.aspect = w / h; baseFov = w < h ? 78 : 62; cam.fov = baseFov; cam.updateProjectionMatrix(); ink.size(Math.floor(w * d), Math.floor(h * d), Math.max(.6, h * d / 860)); }
+// The picture is drawn at the screen's own sharpness (up to 2x), but the painted scene under the ink never needs more than about 2 million
+// dots, and `scale` takes that down further on a slow machine. See tune() at the end of the file.
+function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4e6 / (w * h))) * Math.min(1, scale / .6), W = Math.floor(w * d), H = Math.floor(h * d);
+  if (R.domElement.width !== W || R.domElement.height !== H) { R.setPixelRatio(d); R.setSize(w, h, false); } cam.aspect = w / h; baseFov = w < h ? 78 : 62; cam.fov = baseFov; cam.updateProjectionMatrix(); ink.smooth(scale < .75 ? 2 : 4); ink.size(W, H, Math.min(1, Math.sqrt(2e6 / (W * H))) * Math.max(.6, scale)); }
 addEventListener('resize', size); size();
 { const known = new Set(solids); for (const s of wrecks.solids) { s.w = 1; if (!known.has(s)) solids.push(s); } }
 
@@ -27,7 +34,7 @@ const NG = 420, grains = new T.InstancedMesh(new T.TetrahedronGeometry(1), mat(`
 grains.frustumCulled = false; scene.add(grains);
 const gr = Array.from({ length: NG }, () => ({ p: new T.Vector3(0, -99, 0), v: new T.Vector3(), l: 0, s: 0, r: Math.random() * 6 })); let gi = 0;
 const fx = (x, y, z, n, w, v) => { while (n--) { const g = gr[gi = (gi + 1) % NG], a = Math.random() * 6.283, q = Math.random(); g.p.set(x + Math.cos(a) * w * q, y, z + Math.sin(a) * w * q); g.v.set(Math.cos(a) * v * .55 * q, v * (.5 + Math.random() * .7), Math.sin(a) * v * .55 * q); g.l = 1; g.s = .015 + Math.random() ** 3 * .11; } };
-const D = new T.Object3D(); function dust(dt) { gr.forEach((g, i) => { if (g.l > 0) { g.v.y -= 9 * dt; g.p.addScaledVector(g.v, dt); g.r += dt * 6; if (g.v.y < 0 && g.p.y < height(g.p.x, g.p.z)) g.l = 0; } D.position.copy(g.p); D.rotation.set(g.r, g.r * .7, i); D.scale.setScalar(g.l > 0 ? g.s : 0); D.updateMatrix(); grains.setMatrixAt(i, D.matrix); }); grains.instanceMatrix.needsUpdate = true; }
+const D = new T.Object3D(); let settled = true; function dust(dt) { if (settled && !gr.some(g => g.l > 0)) return; settled = !gr.some(g => g.l > 0); gr.forEach((g, i) => { if (g.l > 0) { g.v.y -= 9 * dt; g.p.addScaledVector(g.v, dt); g.r += dt * 6; if (g.v.y < 0 && g.p.y < height(g.p.x, g.p.z)) g.l = 0; } D.position.copy(g.p); D.rotation.set(g.r, g.r * .7, i); D.scale.setScalar(g.l > 0 ? g.s : 0); D.updateMatrix(); grains.setMatrixAt(i, D.matrix); }); grains.instanceMatrix.needsUpdate = true; }
 
 /* ---- player and game ---- */
 const TOUCH = matchMedia('(pointer:coarse)').matches, HINT = TOUCH ? 'Drag to look. Left pad walks.' : 'Click to look around. WASD walk, Shift run. Tab for the menu.';
@@ -38,7 +45,7 @@ const G = makeGame({ T, scene, cam, me, keys, joy, solids, height, fx, snd: { no
 const hud = Hud.make(G, { replay: () => startOpening() });
 const great = G.great = mothership(G); G.grounds.push(great.ground); G.blocks.push((x, z, y) => !G.touch?.on(x, z, y) && great.blocks(x, z, y));
 G.solidRoots = [old, ...great.solid, craft.body, craft.lost, wrecks];
-const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Fauna, Turret, Tank, Repair, Relics, Travel].map(M => M.make(G));
+const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Fauna, Turret, Tank, Repair, Relics, Travel, Lands].map(M => M.make(G));
 
 // everything solid collides as the very shape you see: the wreck, the shuttle, towns, machines, the tank, heaps and camp roofs
 const soft = o => { for (let q = o; q; q = q.parent) { if (great.solid.includes(q)) return isTorn; if (q === old) return softKinds(o); } return null; };
@@ -92,22 +99,28 @@ $('use').addEventListener('pointerdown', () => keys.KeyE = 1); for (const n of [
 { const pad = $('pad'), kn = $('knob'); const mv = e => { const r = pad.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.max(1, Math.hypot(x, y)); joy[0] = x / l; joy[1] = y / l; kn.style.transform = `translate(${joy[0] * 34}px,${joy[1] * 34}px)`; }; let on = 0; pad.addEventListener('pointerdown', e => { on = 1; pad.setPointerCapture(e.pointerId); mv(e); }); pad.addEventListener('pointermove', e => on && mv(e)); for (const n of ['pointerup', 'pointercancel']) pad.addEventListener(n, () => { on = 0; joy[0] = joy[1] = 0; kn.style.transform = ''; }); }
 
 let climb = null; function hoist(dt) { const c = climb; c.t += dt; const k = Math.min(1, c.t / c.T), up = Math.min(1, k * 1.5), on = Math.max(0, k * 1.6 - .6); me.p.set(c.a + (c.x - c.a) * on, c.b + (c.y - c.b) * up, c.c + (c.z - c.c) * on); me.v.set((c.x - c.a) * .8, 0, (c.z - c.c) * .8); if (k >= 1) { climb = null; me.g = true; } }
+let jets = 0, tapped = false, floated = false;                   // hop jets: 0 none, 1 ready to be used in the air, 2 burning or floating
 function walk(dt) {
-  if (climb) return hoist(dt);
-  let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0] + G.pad.x, z = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy[1] + G.pad.y; const l = Math.hypot(x, z), sp = (G.burden ? 5 * G.burden * (keys.ShiftLeft || keys.ShiftRight ? 1.35 : 1) : keys.ShiftLeft || keys.ShiftRight ? 10.5 : 5) * (G.input.aim ? .55 : 1); if (l > 1) { x /= l; z /= l; }
-  const c = Math.cos(me.yaw), s = Math.sin(me.yaw), k = 1 - Math.exp(-dt * (me.g ? 11 : 2.5)); me.v.x += ((x * c + z * s) * sp - me.v.x) * k; me.v.z += ((z * c - x * s) * sp - me.v.z) * k; me.v.y -= 15 * dt; const ox = me.p.x, oy = me.p.y, oz = me.p.z; me.p.addScaledVector(me.v, dt);
+  if (climb) return hoist(dt); const heavy = G.perks.haul ? 0 : G.burden, space = !!keys.Space, tap = space && !tapped; tapped = space;
+  let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0] + G.pad.x, z = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy[1] + G.pad.y; const l = Math.hypot(x, z), sp = (heavy ? 5 * heavy * (keys.ShiftLeft || keys.ShiftRight ? 1.35 : 1) : keys.ShiftLeft || keys.ShiftRight ? 10.5 : 5) * (G.input.aim ? .55 : 1) * (G.perks.stride ? 1.22 : 1); if (l > 1) { x /= l; z /= l; }
+  const c = Math.cos(me.yaw), s = Math.sin(me.yaw), k = 1 - Math.exp(-dt * (me.g ? 11 : 2.5)); me.v.x += ((x * c + z * s) * sp - me.v.x) * k; me.v.z += ((z * c - x * s) * sp - me.v.z) * k; me.v.y -= 15 * dt; if (jets) thrust(tap, space, dt); const ox = me.p.x, oy = me.p.y, oz = me.p.z; me.p.addScaledVector(me.v, dt);
   for (const o of solidsNear(me.p.x, me.p.z)) { if (o.w && G.touch.on(o.x, o.z)) continue; if (o.top !== undefined && me.p.y > o.top - .5) continue; const dx = me.p.x - o.x, dz = me.p.z - o.z, r = o.r + .4, d = Math.hypot(dx, dz); if (d < r && d > .001) { me.p.x = o.x + dx / d * r; me.p.z = o.z + dz / d * r; } }
   const okAt = (a, b, y) => craft.free(a, b, y) && !G.blocks.some(f => f(a, b, y)), ok = (a, b) => okAt(a, b, me.p.y);
   if (me.v.y > 0 && !okAt(ox, oz, me.p.y) && okAt(ox, oz, oy)) { me.p.y = oy; me.v.y = 0; }          // bumped your head
   if (!ok(me.p.x, me.p.z)) {
     // jump at a ledge, or walk into a low one, and you pull yourself up onto it
-    const mx = me.p.x - ox, mz = me.p.z - oz, ml = Math.hypot(mx, mz); if (ml > .002 && !G.burden && (!me.g || keys.Space)) { for (const r of [.55, .8, 1.1]) { const a = ox + mx / ml * r, b = oz + mz / ml * r, t = G.ground(a, b, me.p.y + 1.35); if (t > me.p.y + .35 && t < me.p.y + 1.95 && okAt(a, b, t + .02)) { climb = { a: ox, b: me.p.y, c: oz, x: a, y: t + .02, z: b, t: 0, T: .16 + (t - me.p.y) * .13 }; me.p.set(ox, me.p.y, oz); noise(.16, 700, 300, .10); return; } } }
+    const mx = me.p.x - ox, mz = me.p.z - oz, ml = Math.hypot(mx, mz); if (ml > .002 && !heavy && (!me.g || keys.Space)) { for (const r of [.55, .8, 1.1]) { const a = ox + mx / ml * r, b = oz + mz / ml * r, t = G.ground(a, b, me.p.y + 1.35); if (t > me.p.y + .35 && t < me.p.y + 1.95 && okAt(a, b, t + .02)) { climb = { a: ox, b: me.p.y, c: oz, x: a, y: t + .02, z: b, t: 0, T: .16 + (t - me.p.y) * .13 }; me.p.set(ox, me.p.y, oz); noise(.16, 700, 300, .10); return; } } }
     const go = t => { const k = Math.max(.4, Math.cos(t)); return [ox + (mx * Math.cos(t) - mz * Math.sin(t)) * k, oz + (mx * Math.sin(t) + mz * Math.cos(t)) * k]; }, way = [.6, -.6, 1.15, -1.15, 1.6, -1.6].map(go).find(q => ok(...q)); if (way) { me.p.x = way[0]; me.p.z = way[1]; } else if (ok(me.p.x, oz)) me.p.z = oz; else if (ok(ox, me.p.z)) me.p.x = ox; else if (ok(ox, oz)) { me.p.x = ox; me.p.z = oz; }
     else { let best = null; for (const r of [.3, .6, 1, 1.6, 2.4]) { for (let i = 0; i < 12 && !best; i++) { const a = ox + Math.cos(i * .5236) * r, b = oz + Math.sin(i * .5236) * r; if (ok(a, b)) best = [a, b]; } if (best) break; } if (best) { me.p.x = ox + (best[0] - ox) * Math.min(1, dt * 9); me.p.z = oz + (best[1] - oz) * Math.min(1, dt * 9); } }      // never stay stuck inside something
   }
   const d = Math.hypot(me.p.x, me.p.z); if (d > WORLD_R) { me.p.x *= WORLD_R / d; me.p.z *= WORLD_R / d; }
-  const g = G.ground(me.p.x, me.p.z, me.p.y); if (me.p.y <= g || (me.g && me.p.y < g + .35 && me.v.y <= 0)) { me.p.y = g; me.v.y = 0; me.g = true; } else me.g = false; if (me.g && keys.Space) { me.v.y = 6.6; me.g = false; }
+  const g = G.ground(me.p.x, me.p.z, me.p.y); if (me.p.y <= g || (me.g && me.p.y < g + .35 && me.v.y <= 0)) { me.p.y = g; me.v.y = 0; me.g = true; } else me.g = false; if (me.g) { if (jets === 2 && space) floated = true; jets = G.perks.jets ? 1 : 0; } if (!space) floated = false; if (me.g && keys.Space && !floated) { me.v.y = 6.6; me.g = false; }
   if (me.g) me.bob += Math.hypot(me.v.x, me.v.z) * dt * 1.5;
+}
+// a second tap in the air fires the jets; keep holding and they let you down slowly
+function thrust(tap, space, dt) {
+  if (jets === 1 && tap && !me.g) { jets = 2; me.v.y = Math.max(me.v.y, 0) + 8.6; noise(.5, 500, 1900, .20, 'bandpass', .8, .1); tone(120, .4, .08, 'sawtooth', 210); fx(me.p.x, me.p.y + .2, me.p.z, 12, .4, 1.6); }
+  else if (jets === 2 && space && me.v.y < -2.6) { me.v.y = -2.6; if (Math.random() < dt * 14) { fx(me.p.x, me.p.y, me.p.z, 2, .3, 1); noise(.12, 700, 500, .03); } }
 }
 let muted = true; try { muted = localStorage.getItem('dune-sound') !== 'on'; } catch { }          // silent until the player turns sound on
 function setMuted(v) { muted = v; mute(v); $('mute').textContent = v ? 'Sound off (M)' : 'Sound on (M)'; $('mute').setAttribute('aria-pressed', String(!v)); try { localStorage.setItem('dune-sound', v ? 'off' : 'on'); } catch { } }
@@ -141,6 +154,20 @@ U.uS1.value = sh.far.rt.depthTexture; bakeDuneShadow(R); scene.updateMatrixWorld
 const test = location.hash === '#still';
 if (!test && G.peek()) { $('title').hidden = false; endOpening(); $('cont').onclick = () => { $('title').hidden = true; G.load(); }; $('fresh').onclick = () => { G.wipe(); $('title').hidden = true; startOpening(); }; } else startOpening();
 step(.016); draw(); $('load').remove();
-if (test) window.world = { G, mods, SHIP, great, COMMANDS, fly, step, draw, me, cam, U, R, scene, press, hud, craft, keys, wrecks, solids, get opening() { return S.opening; }, endOpening, startOpening };   // for taking test pictures
-else { let last = performance.now(), slow = 0, n = 0, was = 0, done = false; R.setAnimationLoop(t => { const dt = (t - last) / 1000; last = t; step(Math.min(.05, Math.max(.001, dt))); draw(); if (dt < .3 && !done) { slow += dt; if (++n === 50) { const a = slow / n;   // lower the resolution until it runs smoothly, but only while that helps
-    if (was && a > was * .93) { scale = Math.min(1, scale / .8); size(); done = true; } else if (a > .024 && scale > .5) { was = a; scale *= .8; size(); } else was = 0; n = slow = 0; } } }); }
+// every surface in the game is made ready now, in the background, so nothing stutters the first time you see it
+{ const g = new T.Group(), b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)); for (const [m, many] of paints()) g.add(many ? new T.InstancedMesh(b, m, 1) : new T.Mesh(b, m)); R.setRenderTarget(ink.rt); R.compileAsync(g, cam, scene).catch(() => { }); R.compileAsync(scene, cam).catch(() => { }); R.setRenderTarget(null); }
+if (test) window.world = { ink, G, mods, SHIP, great, COMMANDS, fly, step, draw, me, cam, U, R, scene, press, hud, craft, keys, wrecks, solids, get opening() { return S.opening; }, endOpening, startOpening };   // for taking test pictures
+else {
+  let last = performance.now(), idle = 0; R.setAnimationLoop(t => { const dt = (t - last) / 1000; last = t; step(Math.min(.05, Math.max(.001, dt)));
+    const still = G.mode === 'menu' || !$('title').hidden; if (still && ++idle % 6) return; if (!still) idle = 0;          // nothing moves behind a menu, so it is painted ten times a second
+    draw(); if (!still && !document.hidden) tune(dt); });
+}
+/* ---- keep it smooth: watch the frame rate and trade sharpness for speed, both ways ---- */
+const pace_ = { n: 0, sum: 0, calm: 0, top: 1, topFor: 0, was: 0, stuck: 0, vain: 0 };
+function tune(dt) {
+  const q = pace_; if (dt > .25) { q.n = q.sum = 0; return; }                         // a hitch or a hidden tab says nothing about speed
+  q.sum += dt; if (++q.n < 45) return; const a = q.sum / q.n; q.n = q.sum = 0; if (q.stuck > 0) { q.stuck--; return; }
+  if (a > .0205 && scale > .36) { if (q.was && a > q.was * .96) { if (++q.vain > 4) { scale = 1; size(); q.stuck = 240; q.was = q.vain = 0; return; } } else q.vain = 0;      // fewer dots did not help, so dots are not the trouble
+    q.was = a; q.top = scale; q.topFor = 90; q.calm = 0; scale = Math.max(.36, scale * .85); size(); }
+  else { q.was = 0; if (q.topFor > 0) q.topFor--; if (a < .0178 && scale < 1 && ++q.calm > 5) { const up = Math.min(1, scale / .9); if (up < q.top - .01 || !q.topFor) { scale = up; size(); } q.calm = 0; } }
+}
