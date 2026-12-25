@@ -63,6 +63,7 @@ export function makeGame(base) {
   const LIST = [
     ['scan', 'Look over your shuttle', () => 'She came through the crash better than anything else here. She is your way home', () => F().scanned, CRASH],
     ['scrap', 'Gather scraps from the sand', () => `${Math.min(6, F().scraps || 0)} of 6`, () => (F().scraps || 0) >= 6, null],
+    ['trolley', 'Check your snack trolley', () => 'You hand out refreshments. It is still standing near the shuttle', () => F().trolley, () => G.pets?.trolley],
     ['cut', 'Cut metal from the great wreck', () => 'Walk up to her torn hull, or any heap of wreckage, and hold E', () => F().cut, { x: -6, z: 44 }],
     ['buggy', 'Fix the buggy', () => 'It fell out of the cargo bay. It needs hands, not parts', () => F().buggy, () => G.buggyAt || CRASH],
     ['teeth', 'Drive to the White Teeth', () => `The snowy mountains south of the crash. Ten animals live there and nowhere else${G.finds.range ? '' : ', ' + Math.round(Math.hypot(200 - G.me.p.x, 1720 - G.me.p.z) / 100) / 10 + ' km away'}`, () => G.finds.range, { x: 225, z: 1000 }],
@@ -82,6 +83,7 @@ export function makeGame(base) {
     ['garden', 'Grow something and eat it', () => 'Build a grow bed and plant a seed pod. Two lie near the crash', () => F().ate, () => G.base()],
     ['city', 'Find the great city', () => 'The people of the towns came from somewhere bigger', () => kinds('city') >= 1, null],
     ['inside', 'Go inside a building', () => 'Every building in the city has a door with a blue light over it. Look for chests', () => F().looted, () => ({ x: 520, z: -2550 })],
+    ['pet', 'Make a friend', () => (G.pad?.used ? 'Press D-pad right' : 'Press Y') + ' to throw a pet treat at an animal. Make more at your snack trolley', () => F().pets, null],
     ['pen', 'Keep some animals', () => F().built_pen ? 'Hold out an ember fruit (G) near a gentle animal, or bait a food trap' : 'Build an animal pen in your base. It costs 6 scrap', () => F().kept, () => G.base()],
     ['alien', 'Find the alien bench', () => 'One stands in the square at the middle of the city. Something lives there', () => G.finds.ab1 || G.finds.ab2, { x: 566, z: -2662 }],
     ['bp', 'Look for blueprints', () => 'Two blueprints lie round the great wreck, glowing blue. Two more are hidden in the city', () => F().bp_bike && F().bp_jet, { x: -62, z: 14 }],

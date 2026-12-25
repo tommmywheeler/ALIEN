@@ -9,6 +9,8 @@ export const RES = {                          // what you can carry. from = wher
   lens:    { name: 'Light lens',   from: 'the great city', ring: 'city' },
   fruit:   { name: 'Ember fruit',  from: 'your grow bed', ring: 'base' },
   meat:    { name: 'Meat',         from: 'animals out in the open, and your own pen', ring: 'wild' },
+  snack:   { name: 'Snack',        from: 'your snack trolley, or a workbench', ring: 'base' },
+  treat:   { name: 'Pet treat',    from: 'your snack trolley, or a workbench', ring: 'base' },
   panel:   { name: 'Hull panel',   from: 'the sand round the great wreck', ring: 'wreck', big: 1 },
   girder:  { name: 'Steel girder', from: 'the sand round the great wreck', ring: 'wreck', big: 1 },
   coil:    { name: 'Drive coil',   from: 'coil pylons and engines in the old places', ring: 'town', big: 1 },
@@ -42,6 +44,13 @@ export const BUILD = [                        // everything you can build, in me
   { id: 'trap',   name: 'Food trap',  needs: { plate: 3, cable: 1 },   info: 'Put food in it and wait. Works anywhere.' },
   { id: 'portal', name: 'Portal',     needs: { alloy: 3, lens: 1, circuit: 2, plate: 4 }, info: 'Build two, anywhere. Walk into one and you come out of the other.' },
   { id: 'garage', name: 'Garage',     needs: { plate: 8 },             info: 'Upgrade the buggy, and call it home.' },
+];
+export const SNACKS = [                       // what a refreshment giver can make
+  { id: 'crisps', name: 'Ember crisps',      needs: { fruit: 1 }, give: { snack: 2 }, info: '2 snacks. They fill you up and heal you, but they make you thirsty.' },
+  { id: 'skewer', name: 'Meat skewers',      needs: { meat: 1 },  give: { snack: 2 }, info: '2 snacks. Salty.' },
+  { id: 'chews',  name: 'Meaty pet treats',  needs: { meat: 1 },  give: { treat: 2 }, info: '2 treats. Throw them to an animal and it may become your pet.' },
+  { id: 'cookie', name: 'Fruity pet treats', needs: { fruit: 1 }, give: { treat: 2 }, info: '2 treats. Animals like these just as much.' },
+  { id: 'seedy',  name: 'Seedy pet treats',  needs: { seed: 1 },  give: { treat: 1 }, info: '1 treat.' },
 ];
 export const UPGRADES = [                     // at: bench, guns or garage
   { id: 'suit',   at: 'bench',  name: 'Suit seals',     max: 3, needs: { plate: 3, cable: 1 },     info: '+25 health' },

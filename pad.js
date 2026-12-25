@@ -1,9 +1,9 @@
 // Xbox (and other standard) controllers. Buttons act as the matching keys, sticks and triggers stay smooth.
 //   Driving: RT go, LT brake and reverse, left stick steer, right stick look, A slide, B horn, X get out, Y view, RB shoot, left stick click boost, hold LB to flip upright
-//   On foot: left stick walk, right stick look, A jump, X use, Y build, B gun, RT shoot, LT aim, LB RB change gun, left stick click run, D-pad left or right scan, down eat, up home, right stick click cools the gun or holds out food, View torch, Menu pause
+//   On foot: left stick walk, right stick look, A jump, X use, Y build, B gun, RT shoot, LT aim, LB RB change gun, left stick click run, D-pad left scan, right throw a pet treat, down eat, up home, right stick click cools the gun or holds out food, View torch, Menu pause
 //   Building: RT or A put it down, LB RB or D-pad choose, X turn, Y remove, click left stick jump, B done
 //   Benches and menus: left stick or D-pad move, A press, LB RB tabs, right stick scroll, B close
-const DRIVE = { 12: 'KeyT', 0: 'Space', 1: 'KeyF', 2: 'KeyE', 3: 'KeyQ', 4: 'KeyR', 8: 'KeyL', 10: 'ShiftLeft', 9: 'Tab' }, WALK = { 12: 'KeyT', 0: 'Space', 1: 'KeyH', 2: 'KeyE', 3: 'KeyB', 14: 'KeyV', 15: 'KeyV', 8: 'KeyL', 13: 'KeyC', 9: 'Tab' }, BUILD = { 1: 'KeyB', 2: 'KeyR', 3: 'KeyX', 10: 'Space', 9: 'Tab' };
+const DRIVE = { 12: 'KeyT', 0: 'Space', 1: 'KeyF', 2: 'KeyE', 3: 'KeyQ', 4: 'KeyR', 8: 'KeyL', 10: 'ShiftLeft', 9: 'Tab' }, WALK = { 12: 'KeyT', 0: 'Space', 1: 'KeyH', 2: 'KeyE', 3: 'KeyB', 14: 'KeyV', 15: 'KeyY', 8: 'KeyL', 13: 'KeyC', 9: 'Tab' }, BUILD = { 1: 'KeyB', 2: 'KeyR', 3: 'KeyX', 10: 'Space', 9: 'Tab' };
 const dead = (v, d = .14) => Math.abs(v) < d ? 0 : Math.sign(v) * (Math.abs(v) - d) / (1 - d);
 // A worn stick rests a little off centre. When one sits perfectly still near the middle, that spot becomes its new centre, so nothing creeps.
 function stick() { let cx = 0, cy = 0, ax = 0, ay = 0, t = 0; const D = .2; return (x, y, dt) => { if (Math.hypot(x - ax, y - ay) > .012) { ax = x; ay = y; t = 0; } else if ((t += dt) > .8 && Math.hypot(ax, ay) < .34) { cx = ax; cy = ay; } const u = x - cx, v = y - cy, l = Math.hypot(u, v); if (l < D) return [0, 0]; const k = Math.min(1, (l - D) / (.97 - D)) / l; return [u * k, v * k]; }; }
