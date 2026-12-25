@@ -83,6 +83,7 @@ const jump = t => {
 };
 G.on('key', c => { if (listed && G.mode === 'bench' && /^Digit[1-9]$/.test(c) && listed[c[5] - 1]) jump(listed[c[5] - 1]); }); G.on('leave', () => listed = null);
 const COMMANDS = {
+  restore: () => { if (G.unwipe()) location.reload(); else G.toast('There is no older game to bring back'); },
   dev: a => { if (a === 'off') { if (G.mode === 'fly') dev(false); G.infinite = false; G.emit('bag'); return G.toast('Dev mode off. Things cost materials again'); } dev(G.mode !== 'fly'); }, here: () => G.mode === 'fly' && dev(false, true),
   storm: () => G.stormNow?.(),
   night: () => { G.setClock(Night.DARK + 5); G.toast('Night'); }, day: () => { G.setClock(20); G.toast('Morning'); },
@@ -171,7 +172,7 @@ function draw() { const f = G.mode === 'cut' || G.mode === 'fly' ? cam.position 
 $('skip').addEventListener('click', endOpening); G.baseFov = () => baseFov;
 U.uS1.value = sh.far.rt.depthTexture; bakeDuneShadow(R); scene.updateMatrixWorld(true); farShadow();
 const test = location.hash === '#still';
-if (!test && G.peek()) { $('title').hidden = false; endOpening(); $('cont').onclick = () => { $('title').hidden = true; G.load(); }; $('fresh').onclick = () => { G.wipe(); $('title').hidden = true; startOpening(); }; } else startOpening();
+if (!test && G.peek()) { $('title').hidden = false; endOpening(); $('cont').onclick = () => { $('title').hidden = true; G.load(); }; let sureNew = false; $('fresh').onclick = () => { if (!sureNew) { sureNew = true; $('fresh').textContent = 'Lose this game? Press again'; setTimeout(() => { sureNew = false; $('fresh').textContent = 'New game'; }, 5000); return; } G.wipe(true); $('title').hidden = true; startOpening(); }; } else startOpening();
 step(.016); draw(); $('load').remove();
 // every surface in the game is made ready now, in the background, so nothing stutters the first time you see it
 { const g = new T.Group(), b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)); for (const [m, many] of paints()) g.add(many ? new T.InstancedMesh(b, m, 1) : new T.Mesh(b, m)); R.setRenderTarget(ink.rt); R.compileAsync(g, cam, scene).catch(() => { }); R.compileAsync(scene, cam).catch(() => { }); R.setRenderTarget(null); }
