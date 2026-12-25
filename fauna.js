@@ -17,7 +17,7 @@ export const NESTS = [                                        // id, x, z, how f
   { id: 'yard',   x: 405, z: -2920,  r: 36, pack: { Spitter: 2, Ram: 1, Burster: 3 } },
   { id: 'west',   x: 330, z: -2735,  r: 34, pack: { Skitter: 6, Spitter: 1 } },
   { id: 'south',  x: 575, z: -2985,  r: 34, pack: { Lurker: 2, Kite: 3, Burster: 2 } },
-  { id: 'well',   x: 520, z: -2694,  r: 14, y: 13, pack: { Matron: 1 } },
+  { id: 'well',   x: 534, z: -2694,  r: 14, y: 13, pack: { Matron: 1 } },
 ];
 const BACK = 900;                                             // seconds before a killed animal's place is taken by another. The Matron stays dead
 const ball = (a, b) => { const g = new T.IcosahedronGeometry(1, 2), n = g.attributes.position.count; g.setAttribute('aP', new T.Float32BufferAttribute(new Float32Array(n * 4), 4)); g.setAttribute('aId', new T.Float32BufferAttribute(new Float32Array(n), 1)); return g; };
