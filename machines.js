@@ -77,7 +77,7 @@ void main(){
   float du=smoothstep(.60,.66,n.y*.75+(nz-.5)*.55+(nf-.5)*.12); if(k!=5.&&k!=4.&&k!=10.){ o=mix(o,mix(vec3(.50,.25,.42),mix(vec3(.90,.45,.48),vec3(1.,.80,.44),smoothstep(.45,.55,sun)),s),du*.92); id+=du*.05; }  // sand on top
   if(k==10.){ float w=smoothstep(.50,.55,n3(vec3(vW.xz*.42,3.))*.72+n3(vec3(vW.xz*1.7,8.))*.34); vec3 sa=mix(vec3(.45,.235,.42),mix(vec3(.90,.44,.48),vec3(.97,.56,.46),smoothstep(.45,.55,sun)),s); o=mix(o,sa,w); }
   if(k==4.){ float ph=fract(vP.w*.5+sd)*40., am=step(.5,vP.w), T=uTime; float fl=.62+.38*step(.35,n2(vec2(T*7.+ph,ph))); fl*=.55+.45*smoothstep(.22,.4,n2(vec2(T*.9,ph+3.)));      // failing light
-    vec3 a=mix(vec3(.14,.62,.72),vec3(.92,.45,.12),am), b=mix(vec3(.74,1.,.94),vec3(1.,.90,.50),am); float cr2=abs(n3(vR*3.1+sd*5.)-.5), rim=1.-abs(dot(n,E));
+    vec3 a=mix(vec3(.14,.62,.72),vec3(.92,.45,.12),am), b=mix(vec3(.74,1.,.94),vec3(1.,.90,.50),am); if(vP.w>2.5){ a=vec3(.86,.20,.42); b=vec3(1.,.62,.76); fl=1.; } else if(vP.w>1.5){ a=vec3(.70,.10,.16); b=vec3(1.,.50,.40); } float cr2=abs(n3(vR*3.1+sd*5.)-.5), rim=1.-abs(dot(n,E));
     o=mix(a*.42,mix(a,b,smoothstep(.62,.25,rim+(nz-.5)*.5)),fl); o=mix(o,vec3(.10,.07,.18),1.-smoothstep(.012,.02+fwidth(cr2),cr2)); hz*=.6; }
   o=mix(o,vec3(.80,.55,.86),hz*.85);
   put(o,(viewMatrix*vec4(n,0.)).xyz*(k==4.?0.:1.),vZ,id,hz);
