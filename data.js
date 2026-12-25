@@ -38,6 +38,8 @@ export const BUILD = [                        // everything you can build, in me
   { id: 'crate',  name: 'Crates',     needs: { plate: 1 },             info: 'Makes the place feel lived in.' },
   { id: 'solar',  name: 'Sun panel',  needs: { plate: 2 },             info: 'Each one makes grow beds grow faster.' },
   { id: 'gunbench', name: 'Gun bench', needs: { plate: 6 },            info: 'Make handguns, shotguns and snipers.' },
+  { id: 'pen',    name: 'Animal pen', needs: { plate: 6 },             info: 'Keep animals in it. Feed them and they get fat.' },
+  { id: 'trap',   name: 'Food trap',  needs: { plate: 3, cable: 1 },   info: 'Put food in it and wait. Works anywhere.' },
   { id: 'garage', name: 'Garage',     needs: { plate: 8 },             info: 'Upgrade the buggy, and call it home.' },
 ];
 export const UPGRADES = [                     // at: bench, guns or garage

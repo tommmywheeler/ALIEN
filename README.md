@@ -30,6 +30,7 @@ Press `/` in the game for commands: `/dev` flies a free camera and makes everyth
 - `night.js` keeps the clock: twenty minutes a day, four of them dark, with the torch and lamps. The dark itself is painted in `ink.js`.
 - `mountains.js` is the White Teeth, the mountain region; `peaks.js` the animals that live only there; `herd.js` the animals of the open sand and where every herd and hive is; `hives.js` the mounds.
 - `arsenal.js` lists every gun you can make or find and the alien gear; `workshop.js` is the gun bench menu, the alien benches, the shield and the Star Caller.
+- `ranch.js` is the farm: holding out food, traps, pens, feeding, babies, and animals that ride in the buggy.
 - `lands.js` is the eight great landmarks, the crew recordings and the suit upgrades they give you.
 - `ink.js` draws the picture. The scene is painted at up to about 2 million dots and the ink goes on top at a higher sharpness; `tune()` at the end of `main.js` adjusts this to keep the game smooth.
 - `turret.js` is the gun for the buggy. `pad.js` is the Xbox controller.

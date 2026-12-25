@@ -79,6 +79,7 @@ export function makeGame(base) {
     ['fix2', 'Repair two parts of the shuttle', () => 'Inspect a part to see what it needs', () => fixes() >= 2, CRASH],
     ['garden', 'Grow something and eat it', () => 'Build a grow bed and plant a seed pod. Two lie near the crash', () => F().ate, () => G.base()],
     ['city', 'Find the great city', () => 'The people of the towns came from somewhere bigger', () => kinds('city') >= 1, null],
+    ['pen', 'Keep some animals', () => F().built_pen ? 'Hold out an ember fruit (G) near a gentle animal, or bait a food trap' : 'Build an animal pen in your base. It costs 6 scrap', () => F().kept, () => G.base()],
     ['alien', 'Find the alien bench', () => 'One stands in the square at the middle of the city. Something lives there', () => G.finds.ab1 || G.finds.ab2, { x: 566, z: -2662 }],
     ['garage', 'Build a garage', () => 'It makes the buggy faster', () => F().built_garage, () => G.base()],
     ['fix4', 'Repair four parts of the shuttle', () => `${fixes()} of 4`, () => fixes() >= 4, CRASH],
