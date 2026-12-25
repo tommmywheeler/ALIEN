@@ -1,12 +1,12 @@
 // The gun bench you build and the alien benches you find: what they offer, and the alien benches and the Star Caller out in the world.
 import * as T from 'three';
-import { UPGRADES, SNACKS } from './data.js'; import { TAME, JOBS } from './pets.js';
+import { UPGRADES, SNACKS, TOOLS } from './data.js'; import { TAME, JOBS } from './pets.js';
 import { ARMS, GEAR, SHIPGEAR, FAM } from './arsenal.js';
 import { Kit, M4, bigSkin, SHELL, DARK, GLOW, GOLD, AMBER, CYAN } from './machines.js';
 import { RANGE } from './sites.js';
 
 const { sin: S, cos: C, PI, max, min } = Math;
-const TABS = { bench: [['suit', 'Suit'], ['ride', 'Vehicles'], ['snack', 'Snacks']], snack: [['snack', 'Snacks'], ['pets', 'Your pets']], guns: [['hand', 'Handguns'], ['shot', 'Shotguns'], ['snipe', 'Snipers'], ['tune', 'Tune up']], alien: [['alien', 'Alien guns'], ['gear', 'Armour'], ['ship', 'Ship parts']] };
+const TABS = { bench: [['suit', 'Suit'], ['ride', 'Vehicles'], ['tools', 'Tools'], ['snack', 'Snacks']], snack: [['snack', 'Snacks'], ['pets', 'Your pets']], guns: [['hand', 'Handguns'], ['shot', 'Shotguns'], ['snipe', 'Snipers'], ['tune', 'Tune up']], alien: [['alien', 'Alien guns'], ['gear', 'Armour'], ['ship', 'Ship parts']] };
 const tab = { bench: 'ride', snack: 'snack', guns: 'hand', alien: 'alien' };
 const power = m => m.dmg * (m.pellets || 1) * (m.burst || 1), pace = m => m.burst ? m.burst / (m.rate * (m.burst - 1) + m.pause) : 1 / m.rate;
 const bar = (n, v) => `<div class="stat"><span>${n}</span><i><b style="width:${Math.round(100 * min(1, max(.05, v)))}%"></b></i></div>`;
@@ -18,7 +18,8 @@ export function panel(G, desk, cost, pip) {
   if (t === 'gear') list = GEAR.map(u => { const n = G.up[u.id] || 0, full = n >= u.max; return li(`<strong>${u.name}</strong>${pip(n, u.max)}${n ? `<span>Now: ${u.info(n)}</span>` : ''}<span class="eff">${full ? 'Fully upgraded' : (n ? 'Next: ' : '') + u.info(n + 1)}</span>${full ? '' : `<ul class="cost">${cost(u.needs)}</ul>`}<button data-gear="${u.id}" ${full || !can(u.needs) ? 'disabled' : ''}>${full ? 'Done' : can(u.needs) ? n ? 'Make it stronger' : 'Make it' : 'Not enough parts'}</button>`); }).join('');
   if (t === 'ship') list = SHIPGEAR.map(u => li(`<strong>${u.name}</strong><span class="eff">${u.info}</span><ul class="cost">${cost(u.needs)}</ul><button data-ship="${u.id}" ${can(u.needs) ? '' : 'disabled'}>${can(u.needs) ? 'Make it' : 'Not enough parts'}</button>`)).join('');
   if (t === 'snack') list = SNACKS.map(u => li(`<strong>${u.name}</strong><span class="eff">${u.info}</span><ul class="cost">${cost(u.needs)}</ul><button data-ship="${u.id}" ${can(u.needs) ? '' : 'disabled'}>${can(u.needs) ? 'Make it' : 'Not enough food'}</button>`)).join('');
-  if (t === 'pets') list = G.pets.list.length ? G.pets.list.map((s, i) => li(`<strong>${s.k}</strong><span class="eff">${JOBS[TAME[s.k].job]}${TAME[s.k].ride ? '. You can ride it' : ''}.</span><button data-free="${i}">Let it go</button>`)).join('') : li(`<strong>No pets yet</strong><span>${G.pad?.used ? 'Press D-pad right' : 'Press Y'} to throw a treat at an animal. Small ones take one or two, big fierce ones take more.</span>`);
+  if (t === 'tools') list = TOOLS.map(u => { const shut = u.lock && !G.flags[u.lock] && !G.infinite; return li(`<strong>${u.name}</strong><span class="eff">${u.info}</span>${shut ? `<span>${u.where}</span>` : `<ul class="cost">${cost(u.needs)}</ul>`}<button data-ship="${u.id}" ${!shut && can(u.needs) ? '' : 'disabled'}>${shut ? 'Needs a blueprint' : can(u.needs) ? 'Make it' : 'Not enough parts'}</button>`); }).join('');
+  if (t === 'pets') list = G.pets.list.length ? G.pets.list.map((s, i) => li(`<strong>${s.k}</strong><span class="eff">${s.dead ? 'It has died. A revive gun can bring it back' : s.rest > 0 ? 'Well rested: hits harder, runs for longer' : `${JOBS[TAME[s.k].job]}${TAME[s.k].ride ? '. You can ride it' : ''}`}.</span><button data-free="${i}">${s.dead ? 'Say goodbye' : 'Let it go'}</button>`)).join('') : li(`<strong>No pets yet</strong><span>${G.pad?.used ? 'Press D-pad right' : 'Press Y'} to throw a treat at an animal. Small ones take one or two, big fierce ones take more.</span>`);
   if (t === 'ride') list = G.rides.list.filter(u => u.needs || G.rides.has(u.id)).map(u => { const own = G.rides.has(u.id), shut = u.lock && !G.flags[u.lock] && !G.infinite && !own; return li(`<strong>${u.name}</strong><span class="eff">${u.info}</span>${own ? '' : shut ? `<span>${u.where}</span>` : `<ul class="cost">${cost(u.needs)}</ul>`}<button data-ride="${u.id}" ${own ? u.id === 'tools' ? 'disabled' : '' : shut || !can(u.needs) ? 'disabled' : ''}>${own ? u.id === 'tools' ? 'You have them' : u.id === 'jet' && G.run.done >= 1 ? 'Tow it to the runway' : 'Bring it here' : shut ? u.lock === 'toolbox' ? 'Needs a toolbox' : 'Needs a blueprint' : can(u.needs) ? 'Build it' : 'Not enough parts'}</button>`, own ? 'own' : ''); }).join('');
   const T1 = desk === 'snack' ? 'Snack trolley' : desk === 'bench' ? 'Workbench' : desk === 'guns' ? 'Gun bench' : 'Alien bench', T2 = desk === 'snack' ? 'Snacks for you, treats for animals. Nobody does it better.' : desk === 'bench' ? 'Make your suit better, and build things to drive and fly.' : desk === 'guns' ? 'Every gun you make is yours for good. Press its number again to swap between guns of the same kind.' : 'It wakes up when you touch it, and it seems to know what you need.';
   return `<div class="wide" role="dialog" aria-label="${T1}"><header><div><h2>${T1}</h2><p>${T2}</p></div><button data-close>Close (E)</button></header><div class="tabs">${TABS[desk].map(([id, n]) => `<button data-tab="${id}" aria-pressed="${id === t}">${n}</button>`).join('')}</div><ul class="up">${list}</ul></div>`;
@@ -31,7 +32,7 @@ export function press(G, desk, d) {
   if (d.gear) { const u = GEAR.find(u => u.id === d.gear), n = G.up[u.id] || 0; if (n >= u.max || !G.spend(u.needs)) return true; G.up[u.id] = n + 1; if (u.id === 'ward') G.ward = 40 * (n + 1); ding(); return true; }
   if (d.free !== undefined) { G.pets.release(+d.free); return true; }
   if (d.ride) { if (G.rides.has(d.ride)) G.rides.bring(d.ride); else if (G.rides.make(d.ride)) ding(); return true; }
-  if (d.ship) { const u = [...SHIPGEAR, ...SNACKS].find(u => u.id === d.ship); if (!G.spend(u.needs)) return true; for (const [r, n] of Object.entries(u.give)) G.add(r, n); ding(); return true; }
+  if (d.ship) { const u = [...SHIPGEAR, ...SNACKS, ...TOOLS].find(u => u.id === d.ship); if (u.lock && !G.flags[u.lock] && !G.infinite || !G.spend(u.needs)) return true; for (const [r, n] of Object.entries(u.give)) G.add(r, n); ding(); return true; }
   return false;
 }
 

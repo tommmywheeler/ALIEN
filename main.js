@@ -10,7 +10,7 @@ import { WORLD_R, PLACES, pitDepth } from './sites.js';
 import * as Hud from './hud.js'; import * as Loot from './loot.js'; import * as Wild from './wild.js'; import * as Buggy from './buggy.js';
 import { makePad } from './pad.js';
 import { mothership, isTorn } from './mothership.js';
-import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Night from './night.js'; import * as Range from './mountains.js'; import * as Under from './under.js'; import * as Lion from './lion.js'; import * as Pets from './pets.js'; import * as Worm from './worm.js'; import * as People from './people.js'; import * as Lab from './lab.js'; import * as Warn from './warn.js'; import * as Portals from './portals.js'; import * as Rides from './rides.js'; import * as Ranch from './ranch.js'; import * as Workshop from './workshop.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
+import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Night from './night.js'; import * as Range from './mountains.js'; import * as Under from './under.js'; import * as Lion from './lion.js'; import * as Pets from './pets.js'; import * as Worm from './worm.js'; import * as People from './people.js'; import * as Lab from './lab.js'; import * as Warn from './warn.js'; import * as Tools from './tools.js'; import * as Raid from './raid.js'; import * as Portals from './portals.js'; import * as Rides from './rides.js'; import * as Ranch from './ranch.js'; import * as Workshop from './workshop.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
 
 const $ = i => document.getElementById(i), cv = $('view'), R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
 R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false;
@@ -47,7 +47,7 @@ G.sandPuff = mat(`void main(){ vec3 n=normalize(vN); float q=n3(vW*1.3+vec3(0.,-
 const hud = Hud.make(G, { replay: () => startOpening() });
 const great = G.great = mothership(G); G.grounds.push(great.ground); G.blocks.push((x, z, y) => !G.touch?.on(x, z, y) && great.blocks(x, z, y));
 G.solidRoots = [old, ...great.solid, craft.body, craft.lost, wrecks];
-const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Ranch, Fauna, Turret, Tank, Repair, Relics, Travel, Lands, Range, Workshop, Under, Rides, Lion, Portals, Pets, Worm, People, Lab, Warn, Night].map(M => M.make(G));
+const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Ranch, Fauna, Turret, Tank, Repair, Relics, Travel, Lands, Range, Workshop, Under, Rides, Lion, Portals, Pets, Worm, People, Lab, Warn, Tools, Raid, Night].map(M => M.make(G));
 
 // everything solid collides as the very shape you see: the wreck, the shuttle, towns, machines, the tank, heaps and camp roofs
 const soft = o => { for (let q = o; q; q = q.parent) { if (great.solid.includes(q)) return isTorn; if (q === old) return softKinds(o); } return null; };
@@ -85,14 +85,14 @@ G.on('key', c => { if (listed && G.mode === 'bench' && /^Digit[1-9]$/.test(c) &&
 const COMMANDS = {
   restore: () => { if (G.unwipe()) location.reload(); else G.toast('There is no older game to bring back'); },
   dev: a => { if (a === 'off') { if (G.mode === 'fly') dev(false); G.infinite = false; G.emit('bag'); return G.toast('Dev mode off. Things cost materials again'); } dev(G.mode !== 'fly'); }, here: () => G.mode === 'fly' && dev(false, true),
-  storm: () => G.stormNow?.(),
+  storm: () => G.stormNow?.(), raid: a => { if (G.raid.now) return G.toast('A raid is on already'); const b = G.base?.(); if (!b) return G.toast('Build a base first'); if (Math.hypot(b.x - me.p.x, b.z - me.p.z) > 140) return G.toast('Go home first'); G.raid.start(a === 'storm' ? 'storm' : 'night'); },
   night: () => { G.setClock(Night.DARK + 5); G.toast('Night'); }, day: () => { G.setClock(20); G.toast('Morning'); },
   god: () => { G.god = !G.god; G.toast(G.god ? 'Nothing can hurt you' : 'You can be hurt again'); },
   give: () => { for (const r in G.bag) if (!RES[r].big) G.bag[r] += 20; G.emit('bag'); G.toast('20 of everything small. /dev makes everything free'); },
   tp: a => { if (G.dead || G.won || S.opening || G.mode === 'cut') return; const L = spots(); if (!a) return pickSpot(L); const t = L.find(t => t.id === a || t.name.toLowerCase() === a) || L.find(t => t.name.toLowerCase().includes(a)) || (/^(ship|home)$/.test(a) && L.find(t => t.id === 'shuttle')); t ? jump(t) : G.toast('Places: ' + L.map(t => t.name).join(', ')); },
   go: id => { const t = id === 'ship' ? { x: craft.eye[0], z: craft.eye[1] - 7 } : PLACES.find(t => t.id === id); if (!t) return G.toast('Places: ship, ' + PLACES.map(t => t.id).join(', ')); if (G.mode === 'fly') fly.set(t.x, height(t.x, t.z) + 30, t.z + 60); else G.arrive(t.x, t.z + (t.r || 0)); },
 };
-$('cmd').addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape' || e.code === 'Enter') { const [c, ...more] = $('cmd').value.replace(/^\//, '').trim().toLowerCase().split(/\s+/), a = more.join(' '); $('cmd').hidden = true; $('cmd').blur(); if (e.code === 'Enter' && c) COMMANDS[c] ? COMMANDS[c](a) : G.toast('Commands: /tp, /dev, /dev off, /here, /god, /give, /storm, /go city'); } });
+$('cmd').addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape' || e.code === 'Enter') { const [c, ...more] = $('cmd').value.replace(/^\//, '').trim().toLowerCase().split(/\s+/), a = more.join(' '); $('cmd').hidden = true; $('cmd').blur(); if (e.code === 'Enter' && c) COMMANDS[c] ? COMMANDS[c](a) : G.toast('Commands: /tp, /raid, /dev, /dev off, /here, /god, /give, /storm, /go city'); } });
 G.on('wheel', d => { if (G.mode === 'fly') pace = Math.max(3, Math.min(200, pace * (d > 0 ? .85 : 1.18))); });
 
 /* ---- input ---- */

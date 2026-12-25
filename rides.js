@@ -17,7 +17,7 @@ export const RIDES = [
   { id: 'uni',    name: 'Unicycle',      needs: null,                                           info: 'You actually found it.' },
 ];
 // where the paper and the toolboxes lie
-export const PAPERS = [{ f: 'bp_bike', name: 'Hover bike blueprint', x: -62, z: 14 }, { f: 'bp_jet', name: 'Jet blueprint', x: -128, z: 116 }, { f: 'bp_walker', name: 'Spider walker blueprint', x: 502, z: -2734 }, { f: 'bp_portal', name: 'Portal blueprint', x: 708, z: -2968 }], BOXES = [[24, -14], [-34, 20], [52, 30], [-84, 6], [30, 118], [-20, -46]];
+export const PAPERS = [{ f: 'bp_bike', name: 'Hover bike blueprint', x: -62, z: 14 }, { f: 'bp_jet', name: 'Jet blueprint', x: -128, z: 116 }, { f: 'bp_walker', name: 'Spider walker blueprint', x: 502, z: -2734 }, { f: 'bp_portal', name: 'Portal blueprint', x: 708, z: -2968 }, { f: 'bp_reviver', name: 'Revive gun blueprint', x: 494, z: -2606 }], BOXES = [[24, -14], [-34, 20], [52, 30], [-84, 6], [30, 118], [-20, -46]];
 
 export function make(G) {
   const { me, cam, snd, keys, joy, $ } = G, RUN = G.run, own = {}, sc = G.scene; let cur = null, was = false, shake = 0, idle = 9, lastY = 0, lastP = 0, fresh = false, wide = 0, dist = 7;
@@ -150,7 +150,7 @@ export function make(G) {
 
   /* ---------- blueprints, toolboxes, and the pegs that mark where the runway goes ---------- */
   const props = Mo.papers(G, PAPERS, BOXES), pegs = Mo.pegs(); sc.add(props.root, pegs); G.signs?.push;
-  PAPERS.forEach((q, i) => G.use({ x: q.x, z: q.z, r: 2.6, hold: .4, label: () => G.flags[q.f] ? '' : `pick up the ${q.name.toLowerCase()}`, act() { G.flags[q.f] = 1; props.take(i); G.toast(q.f === 'bp_portal' ? 'Portal blueprint! It is in your build menu now. Build two' : `${q.name}! Build it at your workbench`); [523, 659, 784, 1047].forEach((f, n) => snd.tone(f, .3, .08, 'triangle', f, n * .09)); G.save(); } }));
+  PAPERS.forEach((q, i) => G.use({ x: q.x, z: q.z, r: 2.6, hold: .4, label: () => G.flags[q.f] ? '' : `pick up the ${q.name.toLowerCase()}`, act() { G.flags[q.f] = 1; props.take(i); G.toast(q.f === 'bp_portal' ? 'Portal blueprint! It is in your build menu now. Build two' : q.f === 'bp_reviver' ? 'Revive gun blueprint! Make one at your workbench, under Tools' : `${q.name}! Build it at your workbench`); [523, 659, 784, 1047].forEach((f, n) => snd.tone(f, .3, .08, 'triangle', f, n * .09)); G.save(); } }));
   BOXES.forEach(([x, z], i) => G.use({ x, z, r: 2.3, hold: .3, label: () => (G.flags.boxes || 0) >> i & 1 ? '' : 'open the toolbox', act() { G.flags.boxes = (G.flags.boxes || 0) | 1 << i; const first = !G.flags.toolbox; G.flags.toolbox = 1; G.add('plate', 2); G.add('cable', 1); props.open(i); G.toast(first ? 'A toolbox! Now you can make repair tools at your workbench' : 'Another toolbox. Some useful scraps inside'); snd.noise(.2, 2600, 700, .3); snd.tone(660, .2, .07, 'triangle'); G.save(); } }));
   function setPegs() { let i = 0; for (const u of [-85, -42.5, 0, 42.5, 85]) for (const v of [-1, 1]) { const x = RUN.x + RUN.s * u + RUN.c * v * (RUN.w + 6), z = RUN.z + RUN.c * u - RUN.s * v * (RUN.w + 6); O.position.set(x, G.height(x, z), z); O.rotation.set(0, i, 0); O.scale.setScalar(1); O.updateMatrix(); pegs.setMatrixAt(i++, O.matrix); } pegs.instanceMatrix.needsUpdate = true; }
 

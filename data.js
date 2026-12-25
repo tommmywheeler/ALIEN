@@ -11,6 +11,9 @@ export const RES = {                          // what you can carry. from = wher
   meat:    { name: 'Meat',         from: 'animals out in the open, and your own pen', ring: 'wild' },
   snack:   { name: 'Snack',        from: 'your snack trolley, or a workbench', ring: 'base' },
   treat:   { name: 'Pet treat',    from: 'your snack trolley, or a workbench', ring: 'base' },
+  crystal: { name: 'Mountain crystal', from: 'the tall blue crystals in the White Teeth', ring: 'wild' },
+  cell:    { name: 'Life cell',    from: 'glowing jars in the lab in the sky', ring: 'city' },
+  reviver: { name: 'Revive gun',   from: 'your workbench, once you have the blueprint', ring: 'base' },
   spark:   { name: 'Star heart',   from: 'the Maker, in the lab in the sky', ring: 'city' },
   panel:   { name: 'Hull panel',   from: 'the sand round the great wreck', ring: 'wreck', big: 1 },
   girder:  { name: 'Steel girder', from: 'the sand round the great wreck', ring: 'wreck', big: 1 },
@@ -44,6 +47,10 @@ export const BUILD = [                        // everything you can build, in me
   { id: 'pen',    name: 'Animal pen', needs: { plate: 6 },             info: 'Keep animals in it. Feed them and they get fat.' },
   { id: 'trap',   name: 'Food trap',  needs: { plate: 3, cable: 1 },   info: 'Put food in it and wait. Works anywhere.' },
   { id: 'portal', name: 'Portal',     needs: { alloy: 3, lens: 1, circuit: 2, plate: 4 }, info: 'Build two, anywhere. Walk into one and you come out of the other.' },
+  { id: 'strong', name: 'Make stronger', needs: { plate: 2 },          info: 'Look at a wall or a door. Scrap first, then mountain crystal. It mends broken ones too.' },
+  { id: 'gunpost', name: 'Base turret', needs: { plate: 6, circuit: 2 }, info: 'Shoots raiders by itself. Put it on the sand, a floor or the roof.' },
+  { id: 'spikes', name: 'Spike trap', needs: { plate: 3 },             info: 'Snaps shut on raiders. Safe for you and your animals.' },
+  { id: 'petbed', name: 'Pet bed',    needs: { plate: 2, cable: 1 },   info: 'One pet sleeps in each. A rested pet hits harder and runs for longer.' },
   { id: 'garage', name: 'Garage',     needs: { plate: 8 },             info: 'Upgrade the buggy, and call it home.' },
 ];
 export const SNACKS = [                       // what a refreshment giver can make
@@ -52,6 +59,9 @@ export const SNACKS = [                       // what a refreshment giver can ma
   { id: 'chews',  name: 'Meaty pet treats',  needs: { meat: 1 },  give: { treat: 2 }, info: '2 treats. Throw them to an animal and it may become your pet.' },
   { id: 'cookie', name: 'Fruity pet treats', needs: { fruit: 1 }, give: { treat: 2 }, info: '2 treats. Animals like these just as much.' },
   { id: 'seedy',  name: 'Seedy pet treats',  needs: { seed: 1 },  give: { treat: 1 }, info: '1 treat.' },
+];
+export const TOOLS = [                        // handy things from the workbench
+  { id: 'reviver', name: 'Revive gun', needs: { alloy: 3, lens: 1, cell: 1, circuit: 1, plate: 4 }, give: { reviver: 1 }, lock: 'bp_reviver', where: 'Find the blueprint. It is somewhere in the great city', info: 'One shot brings a dead pet back to life. Then it falls to bits.' },
 ];
 export const UPGRADES = [                     // at: bench, guns or garage
   { id: 'suit',   at: 'bench',  name: 'Suit seals',     max: 3, needs: { plate: 3, cable: 1 },     info: '+25 health' },

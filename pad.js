@@ -1,6 +1,6 @@
 // Xbox (and other standard) controllers. Buttons act as the matching keys, sticks and triggers stay smooth.
 //   Driving: RT go, LT brake and reverse, left stick steer, right stick look, A slide, B horn, X get out, Y view, RB shoot, left stick click boost, hold LB to flip upright
-//   On foot: left stick walk, right stick look, A jump, X use, Y build, B gun, RT shoot, LT aim, LB RB change gun, left stick click run, D-pad left scan, right throw a pet treat, down eat, up home, right stick click cools the gun or holds out food, View torch, Menu pause
+//   On foot: left stick walk, right stick look, A jump, X use, Y build, B gun, RT shoot, LT aim, LB RB change gun, left stick click run, D-pad left scan (or the naming scanner beside somebody you can name), right throw a pet treat, down eat, up home, right stick click cools the gun or holds out food, View torch, Menu pause
 //   Building: RT or A put it down, LB RB or D-pad choose, X turn, Y remove, click left stick jump, B done
 //   Benches and menus: left stick or D-pad move, A press, LB RB tabs, right stick scroll, B close
 const DRIVE = { 12: 'KeyT', 0: 'Space', 1: 'KeyF', 2: 'KeyE', 3: 'KeyQ', 4: 'KeyR', 8: 'KeyL', 10: 'ShiftLeft', 9: 'Tab' }, WALK = { 12: 'KeyT', 0: 'Space', 1: 'KeyH', 2: 'KeyE', 3: 'KeyB', 14: 'KeyV', 15: 'KeyY', 8: 'KeyL', 13: 'KeyC', 9: 'Tab' }, BUILD = { 1: 'KeyB', 2: 'KeyR', 3: 'KeyX', 10: 'Space', 9: 'Tab' };
@@ -56,7 +56,7 @@ export function makePad(G, { press, turn }) {
       if (down(i) && !(i in held)) {
         if (root) { held[i] = ''; pressed(root, i); break; }          // one at a time: a press can close the page
         if (build && i === 0) { held[i] = ''; G.emit('click'); continue; }
-        const k = i === 11 && !G.mount && !build ? G.gunOut ? 'KeyR' : 'KeyG' : map[i] || ''; held[i] = k; if (k) { G.keys[k] = 1; press(k); }
+        const k = i === 14 && !G.mount && !build && (G.scanner?.out || G.scanner?.near()) ? 'KeyN' : i === 11 && !G.mount && !build ? G.gunOut ? 'KeyR' : 'KeyG' : map[i] || ''; held[i] = k; if (k) { G.keys[k] = 1; press(k); }
       } else if (!down(i) && i in held) { if (held[i]) G.keys[held[i]] = 0; delete held[i]; }      // let go of the key it pressed, even if you got in or out meanwhile
     }
   };
