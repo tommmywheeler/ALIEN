@@ -10,9 +10,9 @@ const dice = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15
 
 /* ---------- what they are made of ---------- */
 // aP: kind, metres above the sand, 0, 0. Kinds: 0 banded red rock, 1 old bone, 2 basalt, 3 carved stone, 4 light, 5 gold, 6 star iron
-const rock = mat(AIR + /* glsl */`
+export const rock = mat(AIR + /* glsl */`
 void main(){
-  vec3 n=normalize(gl_FrontFacing?vN:-vN); float k=floor(vP.x+.5), sd=fract(vId*7.13), l=dot(n,uSun), s=shadow(vW+n*.25), hz=.95*(1.-exp(-pow(vZ/980.,1.35))), f=1.-smoothstep(40.,320.,vZ);
+  vec3 n=normalize(gl_FrontFacing?vN:-vN); float k=floor(vP.x+.5), sd=fract(vId*7.13), l=dot(n,uSun), s=shadow(vW+n*.25), hz=k==7.?.86*(1.-exp(-pow(vZ/1750.,1.35))):.95*(1.-exp(-pow(vZ/980.,1.35))), f=1.-smoothstep(40.,320.,vZ);
   float nz=n3(vR*.16+sd*3.), nf=n3(vR*1.3+5.), t=l*s+(nz-.5)*.24; vec3 c,lo,hi=vec3(1.,.74,.44); float ink=0.;
   if(k==4.){ float p=.75+.25*sin(uTime*1.7+vR.y*.6+vR.x*.4); put(mix(mix(vec3(.20,.62,.80),vec3(.72,1.,.96),p),skyAt(vW),hz*.6),vec3(0.),vZ,-1.,hz); return; }
   if(k==0.){ float y=vW.y*.30+nz*1.5+n2(vW.xz*.02)*1.2, r=floor(y), b=h1(vec2(r,4.)), b2=fract(y); c=mix(vec3(.64,.285,.40),vec3(.80,.40,.45),b); c=mix(c,vec3(.93,.60,.50),step(.82,b)*.8); c=mix(c,vec3(.52,.24,.40),step(b,.16)*.8); lo=mix(vec3(.285,.15,.34),vec3(.38,.20,.40),b);
@@ -21,16 +21,18 @@ void main(){
   else if(k==2.){ float a=h1(vec2(floor(vId*4.),2.)); c=mix(vec3(.33,.26,.46),vec3(.44,.34,.55),a); lo=vec3(.17,.12,.28); if(n.y>.8) c=mix(c,vec3(.60,.42,.58),.5+.4*a); ink=(1.-smoothstep(.03,.05+fwidth(vR.y)*.5,abs(fract(vR.y*.36+a*7.)-.5)))*.55*step(n.y,.5); }
   else if(k==3.){ c=mix(vec3(.44,.35,.60),vec3(.56,.44,.66),nz); lo=vec3(.21,.16,.34); hi=vec3(1.,.82,.50); ink=(1.-smoothstep(.015,.02+fwidth(vR.y)*.12,abs(fract(vR.y*.06+.12)-.5)))*.35; }
   else if(k==5.){ c=vec3(.86,.62,.30); lo=vec3(.42,.27,.34); hi=vec3(1.,.90,.55); }
+  else if(k==7.){ float y=vW.y*.12+nz*.9+n2(vW.xz*.013)*2., r=floor(y), b=h1(vec2(r,9.)); c=mix(vec3(.43,.27,.46),vec3(.60,.38,.52),b); c=mix(c,vec3(.74,.48,.53),step(.84,b)*.7); lo=mix(vec3(.20,.13,.32),vec3(.27,.17,.37),b); hi=vec3(1.,.77,.52); ink=(1.-smoothstep(.02,.03+fwidth(y),fract(y)))*.5*step(.35,nf)*f+pen(vW.y*.42+vW.x*.12+nz*1.1,.16*smoothstep(.3,.6,nf),9.)*.22*f; }
   else { c=mix(vec3(.17,.13,.27),vec3(.27,.20,.38),step(.5,nf)); lo=vec3(.09,.06,.16); hi=vec3(.70,.62,.92); }
-  vec3 o=mix(lo,c,smoothstep(.13,.19,t)); o=mix(o,hi,smoothstep(.50,.54,t+max(n.y,0.)*.06+(k==0.||k==3.?(nz-.5)*.62-(k==3.?.20:.13)+.10*step(.6,nf):0.))*(k==6.?.5:.78)); float dk=1.-smoothstep(.10,.34,t);
+  vec3 o=mix(lo,c,smoothstep(.13,.19,t)); o=mix(o,hi,smoothstep(.50,.54,t+max(n.y,0.)*.06+(k==0.||k==3.||k==7.?(nz-.5)*.62-(k==3.?.20:.13)+.10*step(.6,nf):0.))*(k==6.?.5:.78)); float dk=1.-smoothstep(.10,.34,t);
   o=mix(o,vec3(.13,.07,.20),min(1.,ink)); o=mix(o,vec3(.12,.065,.19),pen((vR.x*.8+vR.y*1.2+vR.z*.6)*.8+nf*.5,.34*smoothstep(.3,.6,nz+dk*.2),7.)*dk*.55*(.3+.7*f));
   if(f>0.&&k!=5.){ float cr=abs(n3(vR*.42+sd*7.)-.5); o=mix(o,vec3(.13,.065,.20),(1.-smoothstep(0.,.005+fwidth(cr),cr))*f*.8*step(.45,nf)); }
-  float du=max(smoothstep(.80,.88,n.y+(nf-.5)*.22-(vP.z>.5?.22*step(.42,nz):0.))*(k==2.?.45:.8),1.-smoothstep(.2,1.5,vP.y+(nf-.5)*2.4)); vec3 sa=mix(vec3(.40,.21,.40),mix(vec3(.80,.35,.47),vec3(.95,.50,.48),smoothstep(.24,.40,l)),smoothstep(.13,.2,l*s)); o=mix(o,sa,du);       // sand lies on every shelf and drifts against the foot
+  float du=max(smoothstep(.80,.88,n.y+(nf-.5)*.22-(vP.z>.5?.22*step(.42,nz):0.))*(k==2.?.45:k==7.?.55*step(vP.y,34.+30.*nz):.8),1.-smoothstep(.2,1.5,vP.y+(nf-.5)*2.4)); vec3 sa=mix(vec3(.40,.21,.40),mix(vec3(.80,.35,.47),vec3(.95,.50,.48),smoothstep(.24,.40,l)),smoothstep(.13,.2,l*s)); o=mix(o,sa,du);       // sand lies on every shelf and drifts against the foot
+  if(k==7.){ float sn=vW.y-92.-46.*(n2(vW.xz*.016)-.5)-34.*(nz-.5)+44.*smoothstep(.45,.85,n.y), e=smoothstep(-1.5,1.5,sn+(nf-.5)*9.)*smoothstep(.30,.42,n.y+(nf-.5)*.2); vec3 w=mix(vec3(.60,.55,.84),mix(vec3(.93,.90,1.),vec3(1.,.95,.88),smoothstep(.45,.6,t)),smoothstep(.12,.18,t)); w=mix(w,vec3(.52,.46,.76),pen(vW.y*.9+vW.x*.3+nz*3.,.12*smoothstep(.5,.7,nf),8.)*.5*f); o=mix(o,w,e); }
   put(mix(o,skyAt(vW),hz),(viewMatrix*vec4(n,0.)).xyz,vZ,fract(vId*.618)*.8+.1,hz);
 }`);
 
 /* ---------- a pile of flat triangles ---------- */
-class Heap {
+export class Heap {
   constructor(L, seed) { this.L = L; this.y0 = height(L.x, L.z); this.p = []; this.n = []; this.a = []; this.d = []; this.r = dice(seed); this.k = 0; this.id = 1; }
   g(x, z) { return height(this.L.x + x, this.L.z + z) - this.y0; }
   tri(a, b, c) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z); if (l < 1e-6) return; x /= l; y /= l; z /= l;

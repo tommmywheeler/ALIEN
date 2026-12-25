@@ -41,3 +41,5 @@ export const LANDS = [
   { id: 'crater',  name: 'Fallen Star',       x: 1737,  z: 248,   r: 122 },
   { id: 'sleeper', name: 'The Dreamer',       x: -636,  z: 1753,  r: 46 },
 ];
+// the mountain region (mountains.js)
+export const RANGE = { name: 'The White Teeth', x: 200, z: 1720, r: 700 };

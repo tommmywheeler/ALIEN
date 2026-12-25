@@ -8,6 +8,7 @@ export const RES = {                          // what you can carry. from = wher
   alloy:   { name: 'City alloy',   from: 'the great city', ring: 'city' },
   lens:    { name: 'Light lens',   from: 'the great city', ring: 'city' },
   fruit:   { name: 'Ember fruit',  from: 'your grow bed', ring: 'base' },
+  meat:    { name: 'Meat',         from: 'animals out in the open, and your own pen', ring: 'wild' },
   panel:   { name: 'Hull panel',   from: 'the sand round the great wreck', ring: 'wreck', big: 1 },
   girder:  { name: 'Steel girder', from: 'the sand round the great wreck', ring: 'wreck', big: 1 },
   coil:    { name: 'Drive coil',   from: 'coil pylons and engines in the old places', ring: 'town', big: 1 },

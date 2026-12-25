@@ -31,7 +31,7 @@ function skitter() {
 }
 export class Skitter extends Animal {
   static title = 'Skitter'; static hp = 26; static body = .6; static tall = .9; static speed = 7.6; static sight = 34; static drops = { cable: .35, plate: .3 }; static voice = [620, .16, 'square'];
-  constructor() { super(skitter); }
+  constructor(m = skitter) { super(m); }
   shape() { this.put('body', 0, .02, -.1, .52); this.put('head', 0, 0, .2, .30, true); }
   legs(amp = .42) { const q = this.stride * 5.2; ['L', 'R'].forEach((k, j) => { const s = j ? -1 : 1; for (let i = 0; i < 3; i++) { const p = q + ((i + j) % 2) * PI, sw = S(p), up = Math.max(0, C(p)); this.set(i + k + 'h', 0, -sw * amp * s, up * amp * .8 * s); this.set(i + k + 'k', 0, 0, up * .3 * s); } }); }
   pose(dt) { const t = this.seed + this.G.time, run = Math.min(1, (this.pace || 0) / 4); this.rate = 16; if (this.dead) { this.rate = 5; this.set('body', 0, 0, 3.05); this.liftW = -.12; ['L', 'R'].forEach((k, j) => { for (let i = 0; i < 3; i++) { this.set(i + k + 'h', 0, 0, (j ? -1 : 1) * 1.0); this.set(i + k + 'k', 0, 0, (j ? 1 : -1) * 1.3); } }); return; }
@@ -84,7 +84,7 @@ function spitter() {
 }
 export class Spitter extends Animal {
   static title = 'Spitter'; static hp = 80; static body = .7; static tall = 3.4; static speed = 6.2; static sight = 46; static drops = { coolant: 2, seed: .4 }; static voice = [180, .45, 'sawtooth'];
-  constructor() { super(spitter); }
+  constructor(m = spitter) { super(m); }
   shape() { this.put('body', 0, 0, 0, .52); this.put('n2', 0, .1, 0, .28); this.put('head', 0, .05, .25, .28); this.put('sac', 0, 0, .1, .36, true); }
   pose(dt) { const q = this.stride * 1.9, run = Math.min(1, (this.pace || 0) / 5), t = this.G.time + this.seed, s = this.state; this.rate = 9; if (this.dead) { this.rate = 3.4; this.liftW = -1.32; this.set('body', 0, 0, 1.45); this.set('n1', .9, 0, .2); this.set('n2', .7, 0, 0); this.set('head', .5, 0, 0); for (const k of 'LR') { this.set('g' + k + 'h', -.9, 0, 0); this.set('g' + k + 'k', 1.3, 0, 0); } this.b.sac.scale.setScalar(.6); return; }
     const w = s === 'swell' ? cl(this.st / .8) : 0; this.b.sac.scale.setScalar(1 + .06 * S(t * 2.4) + w * .75); this.glow = .8 + w * 1.4; 'LR'.split('').forEach((k, j) => { const p = q + j * PI; this.set('g' + k + 'h', -S(p) * .62 * run - .05, 0, 0); this.set('g' + k + 'k', Math.max(0, C(p)) * .75 * run, 0, 0); this.set('g' + k + 'a', -Math.max(0, C(p)) * .55 * run + .1, 0, 0); });
@@ -109,7 +109,7 @@ function kite() {
 }
 export class Kite extends Animal {
   static title = 'Kite'; static hp = 36; static body = .8; static tall = 1; static speed = 12; static sight = 52; static drops = { lens: .3, circuit: .4 }; static flies = true; static voice = [900, .5, 'sawtooth'];
-  constructor() { super(kite); } start() { this.high = 13 + R() * 6; this.bank = 0; this.dive = 0; }
+  constructor(m = kite) { super(m); } start() { this.high = 13 + R() * 6; this.bank = 0; this.dive = 0; }
   shape() { this.put('body', 0, 0, 0, .55); this.put('head', 0, .03, .15, .26, true); this.put('w2L', .1, 0, -.2, .5); this.put('w2R', -.1, 0, -.2, .5); }
   pose(dt) { const t = this.G.time * 1 + this.seed, s = this.state; this.rate = 9; if (this.dead) { this.rate = 4; two((q, k) => { this.set('w1' + k, 0, 0, q * -.9); this.set('w2' + k, 0, 0, q * 1.7); }); this.set('body', .5, 0, 2.4); this.set('t1', .5); return; }
     const f = s === 'stoop' ? 0 : s === 'rise' ? 1 : .5 + .5 * S(t * .7), w = S(t * (s === 'rise' ? 9 : 5.5)); two((q, k) => { this.set('w1' + k, 0, s === 'stoop' ? q * -.55 : 0, q * (s === 'stoop' ? .5 : .12 + w * .42 * f)); this.set('w2' + k, 0, s === 'stoop' ? q * .3 : 0, q * (s === 'stoop' ? -.25 : -.10 + S(t * 5.5 - .9) * .38 * f)); this.set('w3' + k, 0, 0, q * S(t * 5.5 - 1.6) * .3 * f); });
@@ -219,4 +219,5 @@ export class Matron extends Animal {
     if (G.time > this.calls && this.cool < 0 && G.beasts.length < 14) return this.go('call'); if (this.cool < 0) { if (d < 6.5) { this.bit = -1; return this.go('scythe'); } if (d < 20) { this.bit = false; return this.go('rear'); } } this.walk(G, a, mad ? 4.8 : 3.4, dt, 1.4); if (Math.floor(this.stride / 2.6) !== this.step) { this.step = Math.floor(this.stride / 2.6); this.say(G, (q, v) => q.tone(46, .35, .5 * v, 'sine', 28)); G.fx(this.pos.x, this.pos.y, this.pos.z, 10, 2.6, 1.6); } }
   get striking() { return false; }
 }
-export const KINDS = { Skitter, Burster, Spitter, Kite, Lurker, Ram, Matron };
+export { skitter, spitter, kite, shell, eyes };
+export const TOWN = { Skitter, Burster, Spitter, Kite, Lurker, Ram, Matron };

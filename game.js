@@ -23,7 +23,7 @@ export function makeGame(base) {
     // --- health --- from = {x,z} of whatever hit you, push = metres per second of knockback
     hurt(n, from, push = 0) { if (G.dead || G.won || G.mode === 'cut' || G.mode === 'fly' || G.god || G.time < (G.shield || 0)) return; if (G.perks?.hide) n *= .67; G.hp -= n; G.calm = 0; if (from && push) { const d = Math.hypot(G.me.p.x - from.x, G.me.p.z - from.z) || 1; G.me.v.x += (G.me.p.x - from.x) / d * push; G.me.v.z += (G.me.p.z - from.z) / d * push; G.me.v.y += push * .35; G.me.g = false; } G.emit('hurt', { n, from }); if (G.hp <= 0) { G.hp = 0; G.dead = true; G.emit('die'); } },
     heal(n) { G.hp = Math.min(G.maxHp, G.hp + n); G.emit('heal'); },
-    eat() { if (!G.bag.fruit || G.dead) return G.toast(G.bag.fruit ? '' : 'No ember fruit. Grow some in a grow bed.'); G.bag.fruit--; G.heal(PLAYER.fruitHeal); G.food = Math.min(1, G.food + PLAYER.fruitFood); G.water = Math.min(1, G.water + PLAYER.fruitWater); G.emit('bag'); G.emit('eat'); G.toast('Ate an ember fruit'); },
+    eat() { if (G.dead) return; const b = G.bag, m = b.meat && (G.food < .75 || !b.fruit) ? 1 : 0; if (!m && !b.fruit) return G.toast('Nothing to eat. Hunt an animal, or grow ember fruit in a grow bed'); if (m) { b.meat--; G.heal(PLAYER.fruitHeal * .6); G.food = Math.min(1, G.food + .35); } else { b.fruit--; G.heal(PLAYER.fruitHeal); G.food = Math.min(1, G.food + PLAYER.fruitFood); G.water = Math.min(1, G.water + PLAYER.fruitWater); } G.emit('bag'); G.emit('eat'); G.toast(m ? 'Ate some meat' : 'Ate an ember fruit'); },
     drink(n = 1) { G.water = Math.min(1, G.water + n); G.emit('drink'); },
     // out of the wind? modules push (x,z)=>bool into G.shelters
     sheltered: () => !!G.mount || G.shelters.some(f => f(G.me.p.x, G.me.p.z)),
@@ -31,7 +31,7 @@ export function makeGame(base) {
     finds: {}, found(id, name, x, z, kind = 'sign') { if (G.finds[id]) return; G.finds[id] = { name, x, z, kind }; G.emit('found', { id, name, kind, x, z }); },
     respawn() { const s = G.spawn || { x: G.craft.eye[0], z: G.craft.eye[1] }; G.dead = false; G.hp = G.maxHp; G.food = Math.max(G.food, .5); G.water = Math.max(G.water, .6); G.shield = G.time + 4; G.mount = null; G.mode = 'play'; G.arrive(s.x, s.z, s.y); G.emit('respawn'); },
     // put the player somewhere, with the ground there ready to stand on. y = roughly how high
-    arrive(x, z, y) { G.me.p.set(x, y ?? G.height(x, z) + 1, z); G.me.v.set(0, 0, 0); G.touch.rush(); G.tops?.rush(); G.me.p.y = G.ground(x, z, (y ?? G.height(x, z) + 1) + .4); G.me.g = true; },
+    arrive(x, z, y) { y ??= (G.landY ?? G.height)(x, z) + 1; G.me.p.set(x, y, z); G.me.v.set(0, 0, 0); G.touch.rush(); G.tops?.rush(); G.me.p.y = G.ground(x, z, (y ?? G.height(x, z) + 1) + .4); G.me.g = true; },
     // --- things you can use with E --- {x,z | pos():{x,z}, r, label():string|'' , act(), hold?:seconds, face?:bool}. Returns a remove function
     use(u) { G.uses.push(u); return () => { const i = G.uses.indexOf(u); if (i >= 0) G.uses.splice(i, 1); }; },
     // ground height the player stands on, including floors: push (x,z,y)=>height|null into G.grounds, (x,z,y)=>true if solid into G.blocks

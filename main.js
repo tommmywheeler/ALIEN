@@ -10,7 +10,7 @@ import { WORLD_R, PLACES, pitDepth } from './sites.js';
 import * as Hud from './hud.js'; import * as Loot from './loot.js'; import * as Wild from './wild.js'; import * as Buggy from './buggy.js';
 import { makePad } from './pad.js';
 import { mothership, isTorn } from './mothership.js';
-import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Night from './night.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
+import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Night from './night.js'; import * as Range from './mountains.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
 
 const $ = i => document.getElementById(i), cv = $('view'), R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
 R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false;
@@ -45,7 +45,7 @@ const G = makeGame({ T, scene, cam, me, keys, joy, solids, height, fx, snd: { no
 const hud = Hud.make(G, { replay: () => startOpening() });
 const great = G.great = mothership(G); G.grounds.push(great.ground); G.blocks.push((x, z, y) => !G.touch?.on(x, z, y) && great.blocks(x, z, y));
 G.solidRoots = [old, ...great.solid, craft.body, craft.lost, wrecks];
-const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Fauna, Turret, Tank, Repair, Relics, Travel, Lands, Night].map(M => M.make(G));
+const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Fauna, Turret, Tank, Repair, Relics, Travel, Lands, Range, Night].map(M => M.make(G));
 
 // everything solid collides as the very shape you see: the wreck, the shuttle, towns, machines, the tank, heaps and camp roofs
 const soft = o => { for (let q = o; q; q = q.parent) { if (great.solid.includes(q)) return isTorn; if (q === old) return softKinds(o); } return null; };
@@ -68,7 +68,7 @@ function dev(on, here) {
 }
 function flight(dt) {
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy[1] - G.pad.y, r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0] + G.pad.x, u = (keys.KeyE || keys.Space ? 1 : 0) - (keys.KeyQ ? 1 : 0), v = pace * (keys.ShiftLeft || keys.ShiftRight ? 4 : 1) * dt, c = Math.cos(me.pit);
-  fly.x += (-Math.sin(me.yaw) * c * f + Math.cos(me.yaw) * r) * v; fly.z += (-Math.cos(me.yaw) * c * f - Math.sin(me.yaw) * r) * v; fly.y += (Math.sin(me.pit) * f + u) * v; fly.y = Math.max(fly.y, height(fly.x, fly.z) + .4); const d = Math.hypot(fly.x, fly.z); if (d > 6000) { fly.x *= 6000 / d; fly.z *= 6000 / d; }
+  fly.x += (-Math.sin(me.yaw) * c * f + Math.cos(me.yaw) * r) * v; fly.z += (-Math.cos(me.yaw) * c * f - Math.sin(me.yaw) * r) * v; fly.y += (Math.sin(me.pit) * f + u) * v; fly.y = Math.max(fly.y, G.landY(fly.x, fly.z) + .4); const d = Math.hypot(fly.x, fly.z); if (d > 6000) { fly.x *= 6000 / d; fly.z *= 6000 / d; }
 }
 const COMMANDS = {
   dev: a => { if (a === 'off') { if (G.mode === 'fly') dev(false); G.infinite = false; G.emit('bag'); return G.toast('Dev mode off. Things cost materials again'); } dev(G.mode !== 'fly'); }, here: () => G.mode === 'fly' && dev(false, true),
@@ -157,7 +157,7 @@ if (!test && G.peek()) { $('title').hidden = false; endOpening(); $('cont').oncl
 step(.016); draw(); $('load').remove();
 // every surface in the game is made ready now, in the background, so nothing stutters the first time you see it
 { const g = new T.Group(), b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)); for (const [m, many] of paints()) g.add(many ? new T.InstancedMesh(b, m, 1) : new T.Mesh(b, m)); R.setRenderTarget(ink.rt); R.compileAsync(g, cam, scene).catch(() => { }); R.compileAsync(scene, cam).catch(() => { }); R.setRenderTarget(null); }
-if (test) window.world = { ink, G, mods, SHIP, great, COMMANDS, fly, step, draw, me, cam, U, R, scene, press, hud, craft, keys, wrecks, solids, get opening() { return S.opening; }, endOpening, startOpening };   // for taking test pictures
+if (test) window.world = { mountains: Range, ink, G, mods, SHIP, great, COMMANDS, fly, step, draw, me, cam, U, R, scene, press, hud, craft, keys, wrecks, solids, get opening() { return S.opening; }, endOpening, startOpening };   // for taking test pictures
 else {
   let last = performance.now(), idle = 0; R.setAnimationLoop(t => { const dt = (t - last) / 1000; last = t; step(Math.min(.05, Math.max(.001, dt)));
     const still = G.mode === 'menu' || !$('title').hidden; if (still && ++idle % 6) return; if (!still) idle = 0;          // nothing moves behind a menu, so it is painted ten times a second
