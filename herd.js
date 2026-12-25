@@ -41,7 +41,7 @@ export class Cragback extends Grazer { static title = 'Cragback'; static hp = 85
   static make = grazer('crag', { leg: .78, neck: .42, reach: .30, fat: 1.22, spots: 2, horns: true }); constructor() { super(Cragback.make); } }
 
 /* ================= Howler: a long-jawed pack hunter ================= */
-function howler() {
+export function howler() {
   const B = new Build(); B.skin = hide(PAL.howl, 1); B.bone('body', null, [0, .86, -.1]); B.bone('neck', 'body', [0, .96, .48]); B.bone('head', 'neck', [0, 1.10, .74]); B.bone('jaw', 'head', [0, 1.02, .80]); B.bone('tail', 'body', [0, .90, -.74]);
   B.tube([{ p: [0, .88, -.78], r: [.11, .12] }, { p: [0, .86, -.45], r: [.17, .20] }, { p: [0, .84, 0], r: [.18, .22] }, { p: [0, .88, .36], r: [.25, .29] }, { p: [0, .98, .60], r: [.16, .19] }], 'body', { seg: 14, n: 22 }); B.tube([{ p: [0, .92, .45], r: [.17, .20] }, { p: [0, 1.06, .72], r: [.13, .14] }], 'neck', { seg: 11 });
   B.tube([{ p: [0, 1.12, .64], r: [.13, .12] }, { p: [0, 1.13, .82], r: [.15, .12] }, { p: [0, 1.08, 1.08], r: [.085, .065] }, { p: [0, 1.05, 1.30], r: [.05, .035] }], 'head', { m: PLATE, seg: 12 }); B.tube([{ p: [0, 1.02, .80], r: [.10, .045] }, { p: [0, .98, 1.05], r: [.07, .03] }, { p: [0, .97, 1.24], r: [.035, .02] }], 'jaw', { m: DARK, seg: 9 }); for (let i = 0; i < 4; i++) two(s => { B.spike([(.085 - i * .013) * s, 1.05, .96 + i * .085], [(.09 - i * .013) * s, .95, .98 + i * .085], .02, 'head', { m: BONE, n: 3 }); }); eyes(B, 'head', [[.115, 1.18, .90, .032], [.085, 1.16, 1.0, .020]]);

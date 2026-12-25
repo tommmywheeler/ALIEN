@@ -11,6 +11,7 @@ export const RES = {                          // what you can carry. from = wher
   meat:    { name: 'Meat',         from: 'animals out in the open, and your own pen', ring: 'wild' },
   snack:   { name: 'Snack',        from: 'your snack trolley, or a workbench', ring: 'base' },
   treat:   { name: 'Pet treat',    from: 'your snack trolley, or a workbench', ring: 'base' },
+  spark:   { name: 'Star heart',   from: 'the Maker, in the lab in the sky', ring: 'city' },
   panel:   { name: 'Hull panel',   from: 'the sand round the great wreck', ring: 'wreck', big: 1 },
   girder:  { name: 'Steel girder', from: 'the sand round the great wreck', ring: 'wreck', big: 1 },
   coil:    { name: 'Drive coil',   from: 'coil pylons and engines in the old places', ring: 'town', big: 1 },
@@ -24,7 +25,7 @@ export const SHIP = [                         // what is broken on your shuttle,
   { id: 'life',   name: 'Life support',     needs: { coolant: 3, fruit: 2 },           why: 'The air scrubber is dry. It needs coolant and something living.' },
   { id: 'nav',    name: 'Navigation core',  needs: { circuit: 6, cable: 3 },           why: 'Burnt out. Without it she cannot find the way home.' },
   { id: 'visor',  name: 'Cockpit visor',    needs: { lens: 2, plate: 4 },              why: 'Cracked right through. Only glass as good as the old city made will hold.' },
-  { id: 'engine', name: 'Main engine',      needs: { core: 1, coil: 1, coolant: 2 },   why: 'Torn off and lying in the sand. She needs a new drive.' },
+  { id: 'engine', name: 'Main engine',      needs: { core: 1, coil: 1, coolant: 2, spark: 1 }, why: 'Torn off and lying in the sand. She needs a new drive, and a star heart to light it. Only the Maker has one, in the lab in the sky.' },
 ];
 export const BUILD = [                        // everything you can build, in menu order. Floors go on the sand anywhere, the rest goes on or round them
   { id: 'floor',  name: 'Floor',      needs: { plate: 1 },             info: 'Start here. Put it on open sand, anywhere you like.' },

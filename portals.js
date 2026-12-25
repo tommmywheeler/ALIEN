@@ -28,7 +28,7 @@ export function make(G) {
     me.yaw += turn; wait = .8; was = null; flash = 1; snd.noise(.9, 300, 4200, .35, 'bandpass', 1.4, .05); snd.tone(180, .8, .16, 'sine', 1080); snd.tone(1320, .7, .06, 'triangle', 440, .1); G.rumble?.(.6, 220); G.emit('portal'); G.save();
   }
   const near = () => all().map(p => { const [x, z] = at(p, 0, 0); return { n: 'Portal', x, z, c: 'site', d: hypot(x - me.p.x, z - me.p.z) }; }).filter(q => q.d > 25).sort((a, b) => a.d - b.d).slice(0, 2), older = G.marks; G.marks = () => [...(older?.() || []), ...(G.under ? [] : near())];
-  G.portals = { all, goal, name, at, go };
+  G.portals = { sheet, all, goal, name, at, go };
   return { update(dt) {
     if (flash > 0) { flash = max(0, flash - dt * 2.2); veil.style.opacity = flash * .85; } wait -= dt; said -= dt; const L = all(), on = L.length > 1;
     for (let i = 0; i < max(L.length, sheets.length); i++) { const p = L[i]; if (!p) { sheets[i].visible = false; continue; } const m = sheets[i] ||= sheet(); if (!m.parent) G.scene.add(m); const [x, z, yaw] = at(p, 0, 0); m.position.set(x, p.y + MID, z); m.rotation.y = yaw; m.visible = hypot(x - G.cam.position.x, z - G.cam.position.z) < 700; m.userData.uOn.value += ((on ? 1 : 0) - m.userData.uOn.value) * min(1, dt * 2); }

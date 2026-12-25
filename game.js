@@ -92,6 +92,8 @@ export function makeGame(base) {
     ['worm', 'Beat the giant sandworm', () => { const f = F().worm || 0; return f < 1 ? 'It circles the great city. Shoot it when it rears up. Look for the glowing throat' : f < 2 ? 'Its shell is cracked. Fly the jet over it and drop bombs into its mouth' : 'It has given in. Walk up to its head and offer it a pet treat'; }, () => F().worm >= 3 || !F().metworm, () => G.worm?.at],
     ['garage', 'Build a garage', () => 'It makes the buggy faster', () => F().built_garage, () => G.base()],
     ['fix4', 'Repair four parts of the shuttle', () => `${fixes()} of 4`, () => fixes() >= 4, CRASH],
+    ['lab', 'Get up to the lab in the sky', () => F().bp_portal ? 'Walk through the old ring at the edge of Meridian, or land the jet on the long deck' : 'It floats over Meridian. Land the jet on its long deck, or find the portal blueprint and use the old ring', () => F().lab, () => G.lab?.gate],
+    ['maker', 'Beat the Maker', () => 'The last part of your ship is a star heart. He keeps it with him, in the round hall', () => F().maker, () => G.lab],
     ['fixall', 'Repair the rest of the shuttle', () => `${fixes()} of ${SHIP.length}`, () => fixes() >= SHIP.length, CRASH],
     ['digger', 'Build the Sand Eater', () => 'She needs a runway to take off. Make the digging machine at a workbench', () => !!G.rides?.own.digger || G.run.done >= 1, () => G.base()],
     ['runway', 'Clear a runway', () => `Drive the Sand Eater between the marker poles and hold Space. ${Math.round([...G.run.k].reduce((a, b) => a + b, 0) / 16 * 100)}% clear`, () => G.run.done >= 1, () => ({ x: G.run.x, z: G.run.z })],

@@ -139,7 +139,7 @@ function lurker() {
 }
 export class Lurker extends Animal {
   static title = 'Lurker'; static hp = 95; static body = .75; static tall = 1.7; static speed = 8.6; static sight = 13; static drops = { circuit: 2, lens: .35 }; static voice = [140, .5, 'sawtooth'];
-  constructor() { super(lurker); }
+  constructor(m = lurker) { super(m); }
   shape() { this.put('chest', 0, .1, .2, .52); this.put('hip', 0, 0, 0, .42); this.put('head', 0, 0, .15, .30, true); }
   pose(dt) { const s = this.state, t = this.G.time + this.seed, q = this.stride * 1.5, run = Math.min(1, (this.pace || 0) / 6); this.rate = s === 'fold' || s === 'idle' ? 5 : 11; const jaw = o => { this.set('mL', 0, o, 0); this.set('mR', 0, -o, 0); this.set('mD', o, 0, 0); };
     if (this.dead) { this.rate = 4; this.liftW = -.62; this.set('hip', 0, 0, .9); this.set('chest', .2, 0, .35); this.set('neck', .6); jaw(.5); two((x, k) => { this.set('f' + k + 'h', .4, 0, x * -.8); this.set('b' + k + 'h', -.5, 0, x * -.6); }); return; }
@@ -174,7 +174,7 @@ function ram() {
 }
 export class Ram extends Animal {
   static title = 'Ram'; static hp = 300; static body = 1.25; static tall = 2.4; static speed = 5; static sight = 38; static armour = .55; static drops = { alloy: 3, plate: 3 }; static voice = [82, .8, 'sawtooth'];
-  constructor() { super(ram); }
+  constructor(m = ram) { super(m); }
   shape() { this.put('body', 0, .12, -1.25, .52, true); this.put('body', 0, 0, -.2, .82); this.put('chest', 0, .05, .1, .92); this.put('head', 0, .05, .35, .66); }
   pose(dt) { const s = this.state, t = this.G.time + this.seed, q = this.stride * (s === 'charge' ? .85 : 1.35), run = Math.min(1, (this.pace || 0) / 4); this.rate = 9; this.glow = s === 'dazed' ? 2 : s === 'paw' ? 1.4 : .5; if (this.dead) { this.rate = 3; this.liftW = -.72; this.set('body', 0, 0, 1.3); this.set('neck', .3); two((x, k) => { this.set('f' + k + 'h', -.4 * x); this.set('b' + k + 'h', .5 * x); }); return; }
     two((x, k) => { const p = q + (x > 0 ? 0 : PI), g = s === 'charge' ? 1 : .6; this.set('f' + k + 'h', -S(p) * g * run); this.set('f' + k + 'k', Math.max(0, C(p)) * .9 * run); this.set('b' + k + 'h', S(p + (s === 'charge' ? .8 : 0)) * g * run); this.set('b' + k + 'k', -Math.max(0, C(p + .8)) * .6 * run); });
@@ -219,5 +219,5 @@ export class Matron extends Animal {
     if (G.time > this.calls && this.cool < 0 && G.beasts.length < 14) return this.go('call'); if (this.cool < 0) { if (d < 6.5) { this.bit = -1; return this.go('scythe'); } if (d < 20) { this.bit = false; return this.go('rear'); } } this.walk(G, a, mad ? 4.8 : 3.4, dt, 1.4); if (Math.floor(this.stride / 2.6) !== this.step) { this.step = Math.floor(this.stride / 2.6); this.say(G, (q, v) => q.tone(46, .35, .5 * v, 'sine', 28)); G.fx(this.pos.x, this.pos.y, this.pos.z, 10, 2.6, 1.6); } }
   get striking() { return false; }
 }
-export { skitter, spitter, kite, shell, eyes };
+export { skitter, spitter, kite, lurker, ram, shell, eyes };
 export const TOWN = { Skitter, Burster, Spitter, Kite, Lurker, Ram, Matron };

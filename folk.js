@@ -6,7 +6,7 @@ const PAL = {
   friend: { hide: [.86, .80, .74], mark: [.26, .50, .82], soft: [.66, .62, .80], plate: [.24, .42, .72], edge: [.98, .82, .42], glow: [.42, .96, 1], film: [.25, .55, .90] },
 };
 // 2.5 m tall. Arms hang straight down at rest, and the gun runs on along the right forearm, so raising the arm points it
-const person = (pal, big) => () => {
+export const person = (pal, big) => () => {
   const B = new Build(); B.skin = hide(PAL[pal], 2); B.bone('hip', null, [0, 1.28, 0]); B.bone('chest', 'hip', [0, 1.36, 0]); B.bone('neck', 'chest', [0, 1.96, .02]); B.bone('head', 'neck', [0, 2.16, .04]); B.bone('cape', 'chest', [0, 1.90, -.12]);
   B.tube([{ p: [0, 1.16, 0], r: [.13, .10] }, { p: [0, 1.30, 0], r: [.15, .11] }, { p: [0, 1.42, 0], r: [.11, .09] }], 'hip', { seg: 12 }); B.tube([{ p: [0, 1.34, 0], r: [.11, .09] }, { p: [0, 1.60, .01], r: [.15, .11] }, { p: [0, 1.84, .01], r: [.19, .12] }, { p: [0, 1.95, 0], r: [.10, .08] }], 'chest', { seg: 14 });
   B.surf((u, v) => { const a = (v - .5) * 2.6; return [S(a) * (.19 + .02 * u), 1.90 - u * .40, .02 + C(a) * (.135 + .02 * u)]; }, 5, 10, 'chest', (u, v) => [PLATE, u, v, 0]); B.surf((u, v) => { const a = (v - .5) * 3.4; return [S(a) * (.15 + .05 * u), 1.30 - u * .34, C(a) * (.12 + .05 * u)]; }, 4, 12, 'hip', (u, v) => [PLATE, u, v, 0]); B.ball([0, 1.74, .16], [.035, .035, .02], 'chest', { m: GLOW, a: 8, b: 6 });
@@ -18,7 +18,7 @@ const person = (pal, big) => () => {
   const x = -.25, L = big ? .95 : .34; B.tube([{ p: [x, 1.02, .07], r: [.03, .045] }, { p: [x, .86, .07], r: [.035, .06] }, { p: [x, .70, .06], r: [.028, .04] }], 'aRk', { m: DARK, seg: 8 }); B.tube([{ p: [x, .74, .07], r: .022 }, { p: [x, .74 - L, .07], r: .018 }], 'aRk', { m: PLATE, seg: 8, n: 4 }); B.ball([x, .72 - L, .07], .026, 'aRk', { m: GLOW, a: 8, b: 6 }); if (big) { B.tube([{ p: [x, 1.05, .07], r: [.02, .05] }, { p: [x, 1.38, .03], r: [.02, .06] }], 'aRk', { m: DARK, seg: 7 }); B.tube([{ p: [x, .80, .13], r: .02 }, { p: [x, .60, .13], r: .02 }], 'aRk', { m: GLOW, seg: 7 }); }
   return B;
 };
-class Folk extends Animal {
+export class Folk extends Animal {
   static flies = false;
   shape() { this.put('chest', 0, .28, 0, .30); this.put('hip', 0, -.2, 0, .26); this.put('head', 0, .16, 0, .19, true); }
   muzzle(out) { const e = this.b.aRk.matrixWorld.elements, x = 0, y = -(this.constructor.reach || .5), z = .07; return out.set(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]); }

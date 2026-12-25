@@ -5,10 +5,10 @@ import { mat } from './ink.js';
 import { TOWN } from './species.js';
 import { WILD, HERDS } from './herd.js';
 import { PEAKS } from './peaks.js';
-import { hives } from './hives.js'; import { FOLK } from './folk.js';
+import { hives } from './hives.js'; import { FOLK } from './folk.js'; import { MADE } from './made.js';
 
 const { sin, cos, hypot } = Math, PI2 = Math.PI * 2, R = Math.random;
-export const KINDS = { ...TOWN, ...WILD, ...PEAKS, ...FOLK };
+export const KINDS = { ...TOWN, ...WILD, ...PEAKS, ...FOLK, ...MADE };
 export const NESTS = [                                        // id, x, z, how far they roam from it, who
   { id: 'row',    x: -650, z: -1130, r: 34, pack: { Skitter: 3, Burster: 1 } },
   { id: 'dunes',  x: 1290, z: -560,  r: 34, pack: { Skitter: 3, Spitter: 1 } },
@@ -21,6 +21,9 @@ export const NESTS = [                                        // id, x, z, how f
   { id: 'yard',   x: 405, z: -2920,  r: 36, pack: { Spitter: 2, Ram: 1, Burster: 3 } },
   { id: 'west',   x: 330, z: -2735,  r: 34, pack: { Skitter: 6, Spitter: 1 } },
   { id: 'south',  x: 575, z: -2985,  r: 34, pack: { Lurker: 2, Kite: 3, Burster: 2 } },
+  { id: 'made1',  x: 628, z: -2905, r: 30, pack: { MadeHowler: 2, MadeSkitter: 3 } },
+  { id: 'made2',  x: 455, z: -2650, r: 28, pack: { MadeLurker: 1, MadeSkitter: 3 } },
+  { id: 'made3',  x: 610, z: -2600, r: 28, pack: { MadeRam: 1, MadeHowler: 1 } },
   { id: 'well',   x: 534, z: -2694,  r: 14, y: 13, pack: { Matron: 1 } },
   ...HERDS,
 ];
@@ -37,7 +40,7 @@ export function make(G) {
   G.blast = (x, y, z, r, dmg, who) => { for (let i = 0; i < 9; i++) bangs.push({ x: x + (R() - .5) * r * .5, y: y + R() * r * .3, z: z + (R() - .5) * r * .5, r: r * (.25 + R() * .3), t: 0, d: .35 + R() * .3 }); G.fx(x, y - .5, z, 60, 1.5, 6); const d = hypot(me.p.x - x, me.p.z - z), far = Math.max(0, 1 - d / 90); G.snd.noise(1, 900, 60, .9 * far * far); G.snd.tone(80, .7, .6 * far * far, 'sine', 26); if (d < r && Math.abs(me.p.y - y) < 4) G.hurt(dmg * (1 - d / r * .6) * (G.mount ? .5 : 1), { x, z }, 9); for (const b of [...G.beasts]) if (b !== who && !b.dead) { const e = hypot(b.pos.x - x, b.pos.z - z); if (e < r + b.body) b.hit(45, G, false); } };
   G.quake = (x, y, z, r, dmg) => { waves.push({ x, y, z, r, dmg, t: 0, hit: false }); G.fx(x, y, z, 70, 3, 6); G.snd.noise(1.2, 400, 50, .9); G.snd.tone(55, 1, .7, 'sine', 24); };
   G.brood = (b, n) => { for (let i = 0; i < n; i++) { const a = b.head + Math.PI + (i - n / 2) * .6; add('Skitter', null, b.pos.x + sin(a) * 5, b.pos.z + cos(a) * 5, 'brood' + i, b.home).rouse(G); } };
-  function add(kind, nest, x, z, slot, at) { const K = KINDS[kind], b = pool[kind]?.pop() || new K(); b.G = G; b.nest = nest; b.slot = slot; b.lured = b.entry = b.penned = b.goalTrap = b.think = b.go2 = b.leap = null; b.tame = b.riding = false; b.pet = b.friend = b.prey = b.goal = null; b.hailed = b.camp = b.mate = null; b.fed = b.munch = b.blow = b.v = 0; b.eating = false; if (Object.hasOwn(b, 'hit')) delete b.hit; b.kind = b.kindName = kind; b.revive(); b.home = at || [x, z]; b.pos.set(x, G.ground(x, z, at ? me.p.y + 2 : nest?.y ?? G.landY(x, z) + 1.5) + (K.flies ? 14 : 0), z); b.m.visible = true; G.scene.add(b.g); G.beasts.push(b); b.g.rotation.set(0, b.head, 0); return b; }
+  function add(kind, nest, x, z, slot, at) { const K = KINDS[kind], b = pool[kind]?.pop() || new K(); b.G = G; b.nest = nest; b.slot = slot; b.lured = b.entry = b.penned = b.goalTrap = b.think = b.go2 = b.leap = null; b.tame = b.riding = false; b.pet = b.friend = b.prey = b.goal = null; b.brood = null; b.hailed = b.camp = b.mate = null; b.fed = b.munch = b.blow = b.v = 0; b.eating = false; if (Object.hasOwn(b, 'hit')) delete b.hit; b.kind = b.kindName = kind; b.revive(); b.home = at || [x, z]; b.pos.set(x, G.ground(x, z, at ? me.p.y + 2 : nest?.y ?? G.landY(x, z) + 1.5) + (K.flies ? 14 : 0), z); b.m.visible = true; G.scene.add(b.g); G.beasts.push(b); b.g.rotation.set(0, b.head, 0); return b; }
   const remove = b => { G.scene.remove(b.g); G.beasts.splice(G.beasts.indexOf(b), 1); (pool[b.kind] ??= []).push(b); };
   const open = (x, z, y0) => { const y = G.ground(x, z, y0 ?? G.landY(x, z) + 1.5); if (y0 && y < y0 - 3) return false; return !G.blocks.some(f => f(x, z, y)) && !G.solids.some(o => !(o.w && G.touch?.on(o.x, o.z)) && hypot(o.x - x, o.z - z) < o.r + 1.2); };
   G.killed = (b, self) => { G.kills[b.kind] = (G.kills[b.kind] || 0) + 1; if (b.nest) home[b.nest.id].dead[b.slot] = Math.round(G.time); if (!self) for (const [r, n] of Object.entries(b.constructor.drops)) { const k = n < 1 ? +(R() < n) : n; if (k) G.drop(r, b.pos.x, b.pos.z, k, b.pos.y + 1); } G.emit('kill', b); if (b.constructor.boss) { G.toast('The Matron is dead'); G.flags.matron = 1; } };
