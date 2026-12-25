@@ -126,6 +126,8 @@ export const HERDS = [
   // the mountains
   { id: 'm1', x: 130, z: 1590, r: 26, pack: { Cragback: 5 } }, { id: 'm2', x: 500, z: 1690, r: 20, pack: { Cragback: 4 } }, { id: 'm3', x: 255, z: 2060, r: 22, pack: { Rimefang: 4 } }, { id: 'm4', x: 125, z: 1850, r: 18, pack: { Tusker: 2, Puffling: 3 } }, { id: 'm5', x: 262, z: 1300, r: 20, pack: { Snowhorn: 3 } }, { id: 'm6', x: 330, z: 1540, r: 16, pack: { Cragback: 3 } }, { id: 'm7', x: 290, z: 2190, r: 20, pack: { Skygrazer: 2, Puffling: 4 } },
   { id: 'm8', x: 560, z: 1735, r: 16, pack: { Bouldermaw: 1 } }, { id: 'm9', x: 110, z: 1740, r: 20, pack: { Skygrazer: 3 } }, { id: 'm10', x: 420, z: 1610, r: 18, pack: { Frostmane: 1, Puffling: 4 } }, { id: 'm11', x: 200, z: 1980, r: 22, pack: { Icecrawler: 5 } }, { id: 'm12', x: 260, z: 1530, r: 18, pack: { Rimespitter: 2, Icecrawler: 3 } }, { id: 'm13', x: 262, z: 1780, r: 40, pack: { Icewing: 3 } }, { id: 'm14', x: 290, z: 1430, r: 18, pack: { Rimefang: 3 } }, { id: 'm15', x: 240, z: 2130, r: 20, pack: { Snowhorn: 3 } },
+  // right inside the way in, so you meet them as soon as you arrive
+  { id: 'm16', x: 262, z: 1108, r: 20, pack: { Snowhorn: 3, Puffling: 3 } }, { id: 'm17', x: 168, z: 1190, r: 18, pack: { Skygrazer: 2 } }, { id: 'm18', x: 330, z: 1215, r: 18, pack: { Tusker: 3 } },
   // more in the streets of the city
   { id: 'c1', x: 520, z: -2330, r: 16, pack: { Howler: 4 } }, { id: 'c2', x: 520, z: -2600, r: 14, pack: { Skitter: 4, Kite: 1 } }, { id: 'c3', x: 520, z: -2960, r: 14, pack: { Howler: 4 } }, { id: 'c4', x: 760, z: -2520, r: 14, pack: { Skitter: 5 } }, { id: 'c5', x: 260, z: -2560, r: 16, pack: { Howler: 3, Burster: 2 } }, { id: 'c6', x: 830, z: -2700, r: 16, pack: { Nipper: 5 } },
 ].map(n => ({ ...n, open: !/^c/.test(n.id) }));

@@ -65,6 +65,8 @@ export function makeGame(base) {
     ['scrap', 'Gather scraps from the sand', () => `${Math.min(6, F().scraps || 0)} of 6`, () => (F().scraps || 0) >= 6, null],
     ['cut', 'Cut metal from the great wreck', () => 'Walk up to her torn hull, or any heap of wreckage, and hold E', () => F().cut, { x: -6, z: 44 }],
     ['buggy', 'Fix the buggy', () => 'It fell out of the cargo bay. It needs hands, not parts', () => F().buggy, () => G.buggyAt || CRASH],
+    ['teeth', 'Drive to the White Teeth', () => `The snowy mountains south of the crash. Ten animals live there and nowhere else${G.finds.range ? '' : ', ' + Math.round(Math.hypot(200 - G.me.p.x, 1720 - G.me.p.z) / 100) / 10 + ' km away'}`, () => G.finds.range, { x: 225, z: 1000 }],
+    ['cave', 'Go into a mountain cave', () => 'Caves are marked on your compass. Look for a black opening between tall blue crystals', () => F().caved, () => G.nearCave?.()],
     ['haul', 'Load something big into the buggy', () => 'You can only carry one big part at a time. The buggy takes eight', () => F().hauled, null],
     ['crew', 'Look for your crew', () => { const q = G.crew?.next(); return `You did not land alone. Somebody left an orange lamp burning ${q ? Math.round(Math.hypot(q.x - G.me.p.x, q.z - G.me.p.z) / 10) * 10 + ' m away' : 'out there'}`; }, () => G.crew?.count() >= 1, () => G.crew?.next()],
     ['fix1', 'Patch up the shuttle', () => 'Bring the parts to her, or park the loaded buggy beside her', () => fixes() >= 1, CRASH],
