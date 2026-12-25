@@ -87,6 +87,7 @@ export function makeGame(base) {
     ['pen', 'Keep some animals', () => F().built_pen ? 'Hold out an ember fruit (G) near a gentle animal, or bait a food trap' : 'Build an animal pen in your base. It costs 6 scrap', () => F().kept, () => G.base()],
     ['alien', 'Find the alien bench', () => 'One stands in the square at the middle of the city. Something lives there', () => G.finds.ab1 || G.finds.ab2, { x: 566, z: -2662 }],
     ['bp', 'Look for blueprints', () => 'Two blueprints lie round the great wreck, glowing blue. Two more are hidden in the city', () => F().bp_bike && F().bp_jet, { x: -62, z: 14 }],
+    ['worm', 'Beat the giant sandworm', () => { const f = F().worm || 0; return f < 1 ? 'It circles the great city. Shoot it when it rears up. Look for the glowing throat' : f < 2 ? 'Its shell is cracked. Fly the jet over it and drop bombs into its mouth' : 'It has given in. Walk up to its head and offer it a pet treat'; }, () => F().worm >= 3 || !F().metworm, () => G.worm?.at],
     ['garage', 'Build a garage', () => 'It makes the buggy faster', () => F().built_garage, () => G.base()],
     ['fix4', 'Repair four parts of the shuttle', () => `${fixes()} of 4`, () => fixes() >= 4, CRASH],
     ['fixall', 'Repair the rest of the shuttle', () => `${fixes()} of ${SHIP.length}`, () => fixes() >= SHIP.length, CRASH],
