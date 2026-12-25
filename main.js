@@ -72,15 +72,26 @@ function flight(dt) {
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy[1] - G.pad.y, r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0] + G.pad.x, u = (keys.KeyE || keys.Space ? 1 : 0) - (keys.KeyQ ? 1 : 0), v = pace * (keys.ShiftLeft || keys.ShiftRight ? 4 : 1) * dt, c = Math.cos(me.pit);
   fly.x += (-Math.sin(me.yaw) * c * f + Math.cos(me.yaw) * r) * v; fly.z += (-Math.cos(me.yaw) * c * f - Math.sin(me.yaw) * r) * v; fly.y += (Math.sin(me.pit) * f + u) * v; fly.y = Math.max(fly.y, G.landY(fly.x, fly.z) + .4); const d = Math.hypot(fly.x, fly.z); if (d > 6000) { fly.x *= 6000 / d; fly.z *= 6000 / d; }
 }
+/* ---- /tp: a list of places to jump to. What you are driving comes with you ---- */
+const spots = () => { const b = G.base?.(), at = { city: [540, -2470] }; return [...[...PLACES].sort((p, q) => (q.kind === 'city') - (p.kind === 'city')).map(p => ({ id: p.id, name: p.name, what: { city: 'The great dead city', town: 'Town', ruin: 'Ruins' }[p.kind], x: at[p.id]?.[0] ?? p.x, z: at[p.id]?.[1] ?? p.z + p.r, look: p })), { id: 'teeth', name: 'The White Teeth', what: 'Snowy mountains', x: 225, z: 940, look: { x: 225, z: 1300 } }, { id: 'shuttle', name: 'Your shuttle', what: 'The crash', x: craft.eye[0], z: craft.eye[1] - 7, look: { x: craft.eye[0], z: craft.eye[1] } }, ...(b ? [{ id: 'base', name: 'Your base', what: 'Home', x: b.x, z: b.z, y: b.y }] : [])]; };
+let listed = null; const pickSpot = L => { if (G.mode === 'fly') return G.toast('Type /tp and a name: ' + L.map(t => t.name).join(', ')); if (G.mode !== 'play') G.emit('leave'); listed = L; G.panel(`<div role="dialog" aria-label="Teleport"><header><div><h2>Teleport</h2><p>Where to?</p></div><button data-close>Close (E)</button></header><ul class="up">${L.map((t, i) => `<li><strong>${t.name}</strong><span class="eff">${t.what}</span><button data-tp="${i}">Go (${i + 1})</button></li>`).join('')}</ul></div>`); };
+const jump = t => {
+  if (G.mode === 'fly') return fly.set(t.x, height(t.x, t.z) + 30, t.z); if (G.mode !== 'play') G.emit('leave'); listed = null;
+  const yaw = t.look ? Math.atan2(t.x - t.look.x, t.z - t.look.z) : me.yaw, r = G.rides.cur; let x = t.x, z = t.z; G.arrive(x, z, t.y);
+  if (r || G.buggy.riding) { if (t.id === 'shuttle' || t.id === 'base') [x, z] = G.rides.spot(x, z, r ? r.K.r + 1 : 3.5, 8); if (r) G.rides.ride(r.id, x, z, yaw); else G.buggy.recall(x, z, yaw); me.p.set(x, G.landY(x, z) + 1, z); }
+  me.yaw = yaw; me.pit = 0; noise(.7, 300, 2600, .3, 'bandpass', 1.2, .1); tone(220, .6, .12, 'sine', 880); G.toast(t.name); G.save();
+};
+G.on('key', c => { if (listed && G.mode === 'bench' && /^Digit[1-9]$/.test(c) && listed[c[5] - 1]) jump(listed[c[5] - 1]); }); G.on('leave', () => listed = null);
 const COMMANDS = {
   dev: a => { if (a === 'off') { if (G.mode === 'fly') dev(false); G.infinite = false; G.emit('bag'); return G.toast('Dev mode off. Things cost materials again'); } dev(G.mode !== 'fly'); }, here: () => G.mode === 'fly' && dev(false, true),
   storm: () => G.stormNow?.(),
   night: () => { G.setClock(Night.DARK + 5); G.toast('Night'); }, day: () => { G.setClock(20); G.toast('Morning'); },
   god: () => { G.god = !G.god; G.toast(G.god ? 'Nothing can hurt you' : 'You can be hurt again'); },
   give: () => { for (const r in G.bag) if (!RES[r].big) G.bag[r] += 20; G.emit('bag'); G.toast('20 of everything small. /dev makes everything free'); },
+  tp: a => { if (G.dead || G.won || S.opening || G.mode === 'cut') return; const L = spots(); if (!a) return pickSpot(L); const t = L.find(t => t.id === a || t.name.toLowerCase() === a) || L.find(t => t.name.toLowerCase().includes(a)) || (/^(ship|home)$/.test(a) && L.find(t => t.id === 'shuttle')); t ? jump(t) : G.toast('Places: ' + L.map(t => t.name).join(', ')); },
   go: id => { const t = id === 'ship' ? { x: craft.eye[0], z: craft.eye[1] - 7 } : PLACES.find(t => t.id === id); if (!t) return G.toast('Places: ship, ' + PLACES.map(t => t.id).join(', ')); if (G.mode === 'fly') fly.set(t.x, height(t.x, t.z) + 30, t.z + 60); else G.arrive(t.x, t.z + (t.r || 0)); },
 };
-$('cmd').addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape' || e.code === 'Enter') { const [c, a] = $('cmd').value.replace(/^\//, '').trim().toLowerCase().split(/\s+/); $('cmd').hidden = true; $('cmd').blur(); if (e.code === 'Enter' && c) COMMANDS[c] ? COMMANDS[c](a) : G.toast('Commands: /dev, /dev off, /here, /god, /give, /storm, /go city'); } });
+$('cmd').addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape' || e.code === 'Enter') { const [c, ...more] = $('cmd').value.replace(/^\//, '').trim().toLowerCase().split(/\s+/), a = more.join(' '); $('cmd').hidden = true; $('cmd').blur(); if (e.code === 'Enter' && c) COMMANDS[c] ? COMMANDS[c](a) : G.toast('Commands: /tp, /dev, /dev off, /here, /god, /give, /storm, /go city'); } });
 G.on('wheel', d => { if (G.mode === 'fly') pace = Math.max(3, Math.min(200, pace * (d > 0 ? .85 : 1.18))); });
 
 /* ---- input ---- */
@@ -134,6 +145,7 @@ cv.addEventListener('pointerdown', () => held = true); for (const n of ['pointer
 
 /* ---- one frame ---- */
 const at = new T.Vector3(), eye = new T.Vector3();
+$('bench').addEventListener('click', e => { const b = e.target.closest('[data-tp]'); if (b && listed) jump(listed[b.dataset.tp]); });
 const pollPad = makePad(G, { press, turn });
 function step(dt) {
   pollPad(dt);

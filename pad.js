@@ -1,9 +1,9 @@
 // Xbox (and other standard) controllers. Buttons act as the matching keys, sticks and triggers stay smooth.
 //   Driving: RT go, LT brake and reverse, left stick steer, right stick look, A slide, B horn, X get out, Y view, RB shoot, left stick click boost, hold LB to flip upright
-//   On foot: left stick walk, right stick look, A jump, X use, Y build, B gun, RT shoot, LT aim, RB run, LB scan, D-pad left and right change gun, down eat, up home, right stick click cools the gun or holds out food, View torch, Menu pause
+//   On foot: left stick walk, right stick look, A jump, X use, Y build, B gun, RT shoot, LT aim, LB RB change gun, left stick click run, D-pad left or right scan, down eat, up home, right stick click cools the gun or holds out food, View torch, Menu pause
 //   Building: RT or A put it down, LB RB or D-pad choose, X turn, Y remove, click left stick jump, B done
 //   Benches and menus: left stick or D-pad move, A press, LB RB tabs, right stick scroll, B close
-const DRIVE = { 12: 'KeyT', 0: 'Space', 1: 'KeyF', 2: 'KeyE', 3: 'KeyQ', 4: 'KeyR', 8: 'KeyL', 10: 'ShiftLeft', 9: 'Tab' }, WALK = { 12: 'KeyT', 0: 'Space', 1: 'KeyH', 2: 'KeyE', 3: 'KeyB', 4: 'KeyV', 5: 'ShiftLeft', 8: 'KeyL', 13: 'KeyC', 9: 'Tab' }, BUILD = { 1: 'KeyB', 2: 'KeyR', 3: 'KeyX', 10: 'Space', 9: 'Tab' };
+const DRIVE = { 12: 'KeyT', 0: 'Space', 1: 'KeyF', 2: 'KeyE', 3: 'KeyQ', 4: 'KeyR', 8: 'KeyL', 10: 'ShiftLeft', 9: 'Tab' }, WALK = { 12: 'KeyT', 0: 'Space', 1: 'KeyH', 2: 'KeyE', 3: 'KeyB', 14: 'KeyV', 15: 'KeyV', 8: 'KeyL', 13: 'KeyC', 9: 'Tab' }, BUILD = { 1: 'KeyB', 2: 'KeyR', 3: 'KeyX', 10: 'Space', 9: 'Tab' };
 const dead = (v, d = .14) => Math.abs(v) < d ? 0 : Math.sign(v) * (Math.abs(v) - d) / (1 - d);
 // A worn stick rests a little off centre. When one sits perfectly still near the middle, that spot becomes its new centre, so nothing creeps.
 function stick() { let cx = 0, cy = 0, ax = 0, ay = 0, t = 0; const D = .2; return (x, y, dt) => { if (Math.hypot(x - ax, y - ay) > .012) { ax = x; ay = y; t = 0; } else if ((t += dt) > .8 && Math.hypot(ax, ay) < .34) { cx = ax; cy = ay; } const u = x - cx, v = y - cy, l = Math.hypot(u, v); if (l < D) return [0, 0]; const k = Math.min(1, (l - D) / (.97 - D)) / l; return [u * k, v * k]; }; }
@@ -48,9 +48,11 @@ export function makePad(G, { press, turn }) {
     if (root) menus(root, g, dt, down, lx, ly, ry); else if (was) { was = null; mark(null); hint.hidden = true; }
     // shooting: RB from the buggy, RT on foot, with LT to aim. RT also puts a piece down when building
     const pull = G.mount ? down(5) : val(7) > .35, sight = !G.mount && val(6) > .35; if (G.mode === 'play') { if (pull !== P.pull) { G.input.fire = pull; if (pull) G.emit('click'); } if (sight !== P.sight) G.input.aim = sight; } else { if (P.pull) G.input.fire = false; if (P.sight) G.input.aim = false; if (build && pull && !P.pull) G.emit('click'); } P.pull = pull; P.sight = sight;
-    // D-pad left and right: the next piece when building, the next gun on foot. LB and RB do the same when building
-    const w = root || G.mount ? 0 : (down(15) || build && down(5) ? 1 : 0) - (down(14) || build && down(4) ? 1 : 0); if (w && (w !== stepDir || (build && (step -= dt) < 0))) { step = w === stepDir ? .16 : .4; G.emit('wheel', w); } stepDir = w;
-    for (let i = 0; i < 14; i++) {
+    // LB and RB: the next gun on foot, the next piece when building. D-pad left and right choose pieces too
+    const w = root || G.mount ? 0 : (down(5) || build && down(15) ? 1 : 0) - (down(4) || build && down(14) ? 1 : 0); if (w && (w !== stepDir || (build && (step -= dt) < 0))) { step = w === stepDir ? .16 : .4; if (!build && G.mode === 'play' && !G.gunOut) press('KeyH'); else G.emit('wheel', w); }
+    // click the left stick once to run, until you let the stick go
+    const jog = !root && !build && !G.mount && G.mode === 'play'; if (jog && down(10)) P.run = true; if (P.run && (!jog || Math.hypot(lx, ly) < .3 && !down(10))) { P.run = false; G.keys.ShiftLeft = 0; } if (P.run) G.keys.ShiftLeft = 1; stepDir = w;
+    for (let i = 0; i < 16; i++) {
       if (down(i) && !(i in held)) {
         if (root) { held[i] = ''; pressed(root, i); break; }          // one at a time: a press can close the page
         if (build && i === 0) { held[i] = ''; G.emit('click'); continue; }
