@@ -4,7 +4,7 @@ import * as T from 'three';
 import { RES, SHIP, PLAYER } from './data.js';
 import { PLACES, CRASH, placeAt, fromCrash } from './sites.js';
 
-const KEY = 'dune-save-2';
+const KEY = 'dune-save-3';
 export function makeGame(base) {
   const subs = {}, G = {
     ...base,                                  // T scene cam me keys solids height fx snd U craft wrecks $ TOUCH
@@ -14,10 +14,12 @@ export function makeGame(base) {
     beasts: [], shelters: [], pins: [], uses: [], grounds: [], blocks: [], saves: {}, near: null, spawn: null, mount: null,
     on(e, f) { (subs[e] ??= []).push(f); }, emit(e, d) { for (const f of subs[e] || []) f(d); },
     // --- carrying ---
-    add(r, n = 1) { G.bag[r] += n; G.emit('got', { r, n }); },
-    has: c => Object.entries(c).every(([r, n]) => G.bag[r] >= n),
-    lack: c => Object.entries(c).filter(([r, n]) => G.bag[r] < n).map(([r, n]) => ({ r, need: n, have: G.bag[r], name: RES[r].name, from: RES[r].from })),
-    spend(c) { if (!G.has(c)) return false; for (const [r, n] of Object.entries(c)) G.bag[r] -= n; G.emit('bag'); return true; },
+    // big parts never go in the bag. G.bag[r] for those counts the ones lying near you, in your hands or in a buggy parked near you (carry.js)
+    infinite: false,                          // dev mode: everything is free
+    add(r, n = 1) { if (RES[r].big) return G.big.make(r, n); G.bag[r] += n; G.emit('got', { r, n }); },
+    has: c => G.infinite || Object.entries(c).every(([r, n]) => G.bag[r] >= n),
+    lack: c => G.infinite ? [] : Object.entries(c).filter(([r, n]) => G.bag[r] < n).map(([r, n]) => ({ r, need: n, have: G.bag[r], name: RES[r].name, from: RES[r].from })),
+    spend(c) { if (!G.has(c)) return false; if (!G.infinite) for (const [r, n] of Object.entries(c)) if (RES[r].big) G.big.spend(r, n); else G.bag[r] -= n; G.emit('bag'); return true; },
     // --- health --- from = {x,z} of whatever hit you, push = metres per second of knockback
     hurt(n, from, push = 0) { if (G.dead || G.won || G.mode === 'cut' || G.mode === 'fly' || G.god || G.time < (G.shield || 0)) return; G.hp -= n; G.calm = 0; if (from && push) { const d = Math.hypot(G.me.p.x - from.x, G.me.p.z - from.z) || 1; G.me.v.x += (G.me.p.x - from.x) / d * push; G.me.v.z += (G.me.p.z - from.z) / d * push; G.me.v.y += push * .35; G.me.g = false; } G.emit('hurt', { n, from }); if (G.hp <= 0) { G.hp = 0; G.dead = true; G.emit('die'); } },
     heal(n) { G.hp = Math.min(G.maxHp, G.hp + n); G.emit('heal'); },
@@ -38,40 +40,43 @@ export function makeGame(base) {
     // --- saving --- a module adds G.saves.name = { get(){return plain data}, set(data){} } before G.load()
     save() { if (G.won || G.dead) return; try { localStorage.setItem(KEY, JSON.stringify({ v: 1, bag: G.bag, hp: G.hp, food: G.food, water: G.water, finds: G.finds, kills: G.kills, time: G.time, seen: G.seen, fixed: G.fixed, up: G.up, flags: G.flags, spawn: G.spawn, at: [G.me.p.x, G.me.p.z, G.me.yaw], mods: Object.fromEntries(Object.entries(G.saves).map(([k, s]) => [k, s.get()])) })); } catch { } },
     peek() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } },
-    load() { const d = G.peek(); if (!d || d.v !== 1) return false; Object.assign(G.bag, d.bag); for (const k of ['hp', 'food', 'water', 'finds', 'kills', 'time', 'seen', 'fixed', 'up', 'flags', 'spawn']) G[k] = d[k] ?? G[k]; G.maxHp = PLAYER.hp + 25 * (G.up.suit || 0); G.hp = Math.max(30, Math.min(G.hp, G.maxHp)); for (const [k, s] of Object.entries(G.saves)) if (d.mods?.[k] !== undefined) try { s.set(d.mods[k]); } catch (e) { console.warn('save part', k, e); } G.me.p.set(d.at[0], G.ground(d.at[0], d.at[1]), d.at[1]); G.me.yaw = d.at[2]; G.emit('bag'); return true; },
+    load() { const d = G.peek(); if (!d || d.v !== 1) return false; for (const r in d.bag) if (RES[r] && !RES[r].big) G.bag[r] = d.bag[r]; for (const k of ['hp', 'food', 'water', 'finds', 'kills', 'time', 'seen', 'fixed', 'up', 'flags', 'spawn']) G[k] = d[k] ?? G[k]; G.maxHp = PLAYER.hp + 25 * (G.up.suit || 0); G.hp = Math.max(30, Math.min(G.hp, G.maxHp)); for (const [k, s] of Object.entries(G.saves)) if (d.mods?.[k] !== undefined) try { s.set(d.mods[k]); } catch (e) { console.warn('save part', k, e); } G.me.p.set(d.at[0], G.ground(d.at[0], d.at[1]), d.at[1]); G.me.yaw = d.at[2]; G.emit('bag'); return true; },
     wipe() { try { localStorage.removeItem(KEY); } catch { } },
   };
   let auto = 0, hold = 0, was = false;
   G.update = dt => {
     if (G.mode === 'menu') return; G.time += dt; if (G.dead) return;
     const fed = G.food > 0 && G.water > 0; G.calm += dt; if (G.calm > PLAYER.regenDelay && fed && G.hp < G.maxHp) G.hp = Math.min(G.maxHp, G.hp + PLAYER.regen * dt);
-    if (!G.won && G.mode !== 'fly' && !G.god) { const f = G.food, w = G.water; G.food = Math.max(0, f - dt / PLAYER.foodSecs); G.water = Math.max(0, w - dt / PLAYER.waterSecs / (1 + .4 * (G.up.tank || 0))); if (f > .25 && G.food <= .25) G.toast('You are getting hungry. Eat an ember fruit with C.'); if (w > .25 && G.water <= .25) G.toast('You are getting thirsty. There is water in the escape pod.'); if (!fed) { G.hp -= dt * .7; if (G.hp <= 0) { G.hp = 0; G.dead = true; G.emit('die'); return; } } }
+    if (!G.won && G.mode !== 'fly' && !G.god) { const f = G.food, w = G.water; G.food = Math.max(0, f - dt / PLAYER.foodSecs); G.water = Math.max(0, w - dt / PLAYER.waterSecs / (1 + .4 * (G.up.tank || 0))); if (f > .25 && G.food <= .25) G.toast('You are getting hungry. Eat an ember fruit with C.'); if (w > .25 && G.water <= .25) G.toast('You are getting thirsty. There is water in the shuttle.'); if (!fed) { G.hp -= dt * .7; if (G.hp <= 0) { G.hp = 0; G.dead = true; G.emit('die'); return; } } }
     const s = placeAt(G.me.p.x, G.me.p.z); if (s) G.found(s.id, s.name, s.x, s.z, s.kind); if (s && !G.seen[s.id]) G.seen[s.id] = 1; G.flags.far = Math.max(G.flags.far || 0, fromCrash(G.me.p.x, G.me.p.z));
     // the nearest usable thing in reach, preferring what you look at
-    let best = null, bd = 1e9; if (G.mode === 'play' && !G.mount) for (const u of G.uses) { const p = u.pos ? u.pos() : u, dx = p.x - G.me.p.x, dz = p.z - G.me.p.z, d = Math.hypot(dx, dz); if (d > (u.r || 2.5)) continue; const look = d < .6 ? 1 : -(dx * Math.sin(G.me.yaw) + dz * Math.cos(G.me.yaw)) / d; if (u.face !== false && look < .3) continue; const q = d - look * 1.5; if (q < bd) { const l = u.label(); if (l) { bd = q; best = u; best.text = l; } } }
+    let best = null, bd = 1e9; if (G.mode === 'play' && !G.mount) for (const u of G.uses) { const p = u.pos ? u.pos() : u, dx = p.x - G.me.p.x, dz = p.z - G.me.p.z, d = Math.hypot(dx, dz); if (d > (u.r || 2.5)) continue; const look = d < .6 ? 1 : -(dx * Math.sin(G.me.yaw) + dz * Math.cos(G.me.yaw)) / d; if (u.face !== false && look < .3) continue; const q = d - look * 1.5 + (u.last || 0); if (q < bd) { const l = u.label(); if (l) { bd = q; best = u; best.text = l; } } }
     if (best !== G.near) hold = 0; G.near = best; const down = !!G.keys.KeyE; if (best && down) { if (best.hold) { hold += dt; if (hold >= best.hold) { hold = -1e9; best.act(); } } else if (!was) best.act(); } else hold = 0; was = down; G.holding = best?.hold ? cl(hold / best.hold) : 0;
     missions(); if ((auto += dt) > 8) { auto = 0; G.save(); }
   };
   const cl = v => Math.min(1, Math.max(0, v));
   // --- missions: the first one that is not done is shown. go = where the compass points
-  const fixes = () => Object.keys(G.fixed).length, F = () => G.flags, kinds = k => Object.values(G.finds).filter(f => f.kind === k).length;
+  const fixes = () => SHIP.filter(p => G.fixed[p.id]).length, F = () => G.flags, kinds = k => Object.values(G.finds).filter(f => f.kind === k).length;
   // [id, title, note(), done(), go = {x,z} | () => {x,z}]
   const LIST = [
-    ['scrap', 'Gather scraps round the wreck', () => `${Math.min(6, F().scraps || 0)} of 6`, () => (F().scraps || 0) >= 6, null],
+    ['scan', 'Look over your shuttle', () => 'She came through the crash better than anything else here. She is your way home', () => F().scanned, CRASH],
+    ['scrap', 'Gather scraps from the sand', () => `${Math.min(6, F().scraps || 0)} of 6`, () => (F().scraps || 0) >= 6, null],
+    ['cut', 'Cut metal from the great wreck', () => 'Walk up to her torn hull, or any heap of wreckage, and hold E', () => F().cut, { x: -20, z: 62 }],
     ['buggy', 'Fix the buggy', () => 'It fell out of the cargo bay. It needs hands, not parts', () => F().buggy, () => G.buggyAt || CRASH],
-    ['scan', 'Inspect something broken on the ship', () => 'It will tell you which parts you need', () => F().scanned, CRASH],
+    ['haul', 'Load something big into the buggy', () => 'You can only carry one big part at a time. The buggy takes eight', () => F().hauled, null],
+    ['fix1', 'Patch up the shuttle', () => 'Bring the parts to her, or park the loaded buggy beside her', () => fixes() >= 1, CRASH],
     ['hub', 'Choose a place to live', () => 'Press B and put your camp anywhere you like', () => F().hub >= 1, null],
     ['sign', 'Drive out and look for signs of life', () => `${Math.round(F().far || 0)} m from the crash so far`, () => kinds('sign') >= 1, null],
     ['signs', 'Follow the old wires', () => `${kinds('sign')} of 5 signs found`, () => kinds('sign') >= 5 || kinds('town'), null],
     ['town', 'Find where the wires lead', () => 'Somebody lived out here once', () => kinds('town') >= 1, null],
     ['hub2', 'Upgrade your camp', () => 'Use the hub to see what it needs', () => F().hub >= 2, () => G.spawn],
-    ['fix1', 'Repair one part of the ship', () => 'Inspect a part to see what it needs', () => fixes() >= 1, CRASH],
+    ['fix2', 'Repair two parts of the shuttle', () => 'Inspect a part to see what it needs', () => fixes() >= 2, CRASH],
     ['garden', 'Grow something and eat it', () => 'Towns have old seed pods', () => F().ate, () => G.spawn],
     ['city', 'Find the great city', () => 'The people of the towns came from somewhere bigger', () => kinds('city') >= 1, null],
     ['hub3', 'Turn your camp into an outpost', () => 'Upgrade the hub again', () => F().hub >= 3, () => G.spawn],
-    ['fix4', 'Repair four parts of the ship', () => `${fixes()} of 4`, () => fixes() >= 4, CRASH],
-    ['fixall', 'Repair the rest of the ship', () => `${fixes()} of ${SHIP.length}`, () => fixes() >= SHIP.length, CRASH],
-    ['go', 'Launch', () => 'Get in and leave this place', () => G.won, CRASH],
+    ['fix4', 'Repair four parts of the shuttle', () => `${fixes()} of 4`, () => fixes() >= 4, CRASH],
+    ['fixall', 'Repair the rest of the shuttle', () => `${fixes()} of ${SHIP.length}`, () => fixes() >= SHIP.length, CRASH],
+    ['go', 'Fly home', () => 'Sit in the pilot seat and leave this place', () => G.won, CRASH],
   ];
   G.on('eat', () => G.flags.ate = 1);
   let shown; const missions = () => { G.flags.done ??= {}; const m = LIST.find(m => { if (G.flags.done[m[0]]) return false; if (m[3]()) { G.flags.done[m[0]] = 1; if (G.time > 1) G.emit('mission', m[1]); return false; } return true; }); G.mission = m ? { title: m[1], note: m[2](), go: typeof m[4] === 'function' ? m[4]() : m[4] } : null; if (m?.[0] !== shown) { shown = m?.[0]; G.emit('newmission', G.mission); } };

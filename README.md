@@ -12,16 +12,20 @@ Then open http://localhost:8000. Opening `index.html` directly will not work, be
 
 ## How it goes
 
-You wake in an escape pod beside a huge crashed starship. Fix the buggy, pick a place to live, and drive out over empty dunes until you find old wires, then small towns, then a great dead city. Bring back parts, grow your camp and repair the ship to leave.
+You wake in a crashed shuttle beside the wreck of a huge starship. The shuttle is your way home. Cut scrap from the wreck, fix the buggy, build a base and grow food, then drive out over empty dunes to old towns and a great dead city. Aggressive animals live there: a few in each town, many in the city, round the parts you need. Big parts are carried one at a time or stacked in the back of the buggy. Repair all six systems and fly home.
 
-Press `/` in the game for commands: `/dev` flies a free camera, `/here` lands you there, `/go city` jumps to a place, `/give`, `/god`, `/storm`.
+Press `/` in the game for commands: `/dev` flies a free camera and makes everything free (`/dev off` ends that), `/here` lands you there, `/go city` jumps to a place, `/give`, `/god`, `/storm`.
 
 ## Files
 
 - `main.js` starts everything and runs each frame. `game.js` holds health, bag, missions and saving.
 - `data.js` has all the costs and balance numbers. `sites.js` says where places are.
 - `ink.js` is the drawing style and the dune shapes.
-- `mothership.js`, `hull.js`, `ship.js`, `cabin.js` and `shipkit.js` are the great ship and the escape pod. `repair.js` is inspecting, repairing and the ending.
+- `mothership.js`, `hull.js`, `ship.js`, `cabin.js` and `shipkit.js` are the great wreck and the shuttle. `repair.js` is inspecting, repairing and the ending.
 - `wild.js` and `relics.js` fill the desert. `world.js` and `machines.js` are the towns, the city and the salvage.
+- `species.js` has the seven kinds of animal, `anatomy.js` the tools they are built with, and `fauna.js` where they live and what they throw.
+- `props.js` has the models of things you pick up, `loot.js` small pickups, `carry.js` big parts and the buggy's load bed, `salvage.js` cutting up the wreck, `watertank.js` the tank.
+- `touchable.js` makes collisions from the visible shapes in the towns and city.
+- `turret.js` is the gun for the buggy. `pad.js` is the Xbox controller.
 - `buggy.js`, `base.js` and `gun.js` are the buggy, the camp and the rifle, each with a file for its models.
 - `opening.js` is the wake-up scene and the sounds. `hud.js` is the interface.

@@ -7,7 +7,7 @@ export const hex = h => new T.Vector3((h >> 16 & 255) / 255, (h >> 8 & 255) / 25
 export const SUN = new T.Vector3(.80, .40, -.42).normalize();
 
 export const U = {                            // uniforms every material shares
-  uTime: { value: 0 }, uSun: { value: SUN }, uPx: { value: 1 },
+  uTime: { value: 0 }, uSun: { value: SUN }, uPx: { value: 1 }, uHi: { value: 0 },      // uHi: white outline on this object when it is nearer than this many metres
   uS0: { value: null }, uS1: { value: null }, uM0: { value: new T.Matrix4() }, uM1: { value: new T.Matrix4() },
   uDune: { value: null }, uField: { value: null },
   uStorm: { value: 0 }, uGrit: { value: 0 },                                  // dust in the air 0 to 1, and how much of it blows past your visor
@@ -111,7 +111,7 @@ export function normalAt(x, z, e = .6, out = new T.Vector3()) {
 
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2D;
-uniform float uTime, uPx; uniform vec3 uSun; uniform sampler2D uS0, uS1, uDune, uField; uniform mat4 uM0, uM1;
+uniform float uTime, uPx, uHi; uniform vec3 uSun; uniform sampler2D uS0, uS1, uDune, uField; uniform mat4 uM0, uM1;
 float h1(vec2 p){ p-=1024.*floor(p/1024.+.5); p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float h3(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
 float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -233,7 +233,7 @@ float shadow(vec3 w){
 `;
 export const OUT = /* glsl */`
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oGeo;
-void put(vec3 c,vec3 vn,float vz,float id,float haze){ oCol=vec4(c,1.-haze); oGeo=vec4(vn.xy,8./max(vz,.05),id); }
+void put(vec3 c,vec3 vn,float vz,float id,float haze){ oCol=vec4(c,1.-haze); oGeo=vec4(vn.xy,8./max(vz,.05),uHi>.5&&vz<uHi?900.:id); }
 `;
 export const VERT = /* glsl */`
 #include <common>
@@ -362,6 +362,7 @@ export class Ink {
         float keep=max(col.a,max(texture(a,u+vec2(w,0)*px).a,texture(a,u-vec2(w,0)*px).a));
         vec3 ink=vec3(.10,.055,.15);
         vec3 k=mix(col.rgb,mix(col.rgb*vec3(.72,.66,.86),ink,keep),e*(.25+.75*keep));
+        { float hi=0.; for(int i=0;i<8;i++){ float a=float(i)*.7854; hi=max(hi,texture(g,vU+vec2(cos(a),sin(a))*px*2.6*uPx).w); } if(hi>300.&&texture(g,vU).w<300.) k=mix(k,vec3(1.),.96); }      // a white line round anything you can pick up or use
         vec3 ray=uRay*vec3(vU*2.-1.,1.); float vz=c.z<=0.?1e5:8./c.z;
         if(uScan.w>0.&&c.z>0.) k=scan(k,uEye+ray*vz,vz); if(uWall.w>0.) k=wall(k,ray,vz); if(uStorm>0.) k=storm(k,ray,vz,vU*res/uPx);
         vec2 s=vU*res/uPx; float gr=h1(floor(s))*.6+n2(s*.45)*.4-.5;         // paper grain

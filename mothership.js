@@ -33,21 +33,23 @@ let sd = 77; const rnd = (a = 0, b = 1) => { sd = (sd * 16807) % 2147483647; ret
 // aP = kind, u, v, w. SKIN: u metres to the plate's edge, v tone (0 bone 1 graphite 2 orange 3 monolith 4 brass), w metres round the hull
 const SKIN = 0, DARK = 1, GLOW = 2, WIN = 3, METAL = 4, CABLE = 5, WALL = 6, HAZ = 7, DECK = 8, LEAF = 9, TANK = 10, ARM = 11, CORE = 12, SIGN = 13;
 const HOLES = [[-44, -3, 12.5, 11, -1], [41, -5.4, 14, 7, -1], [-113, -5, 11, 7.6, -1], [59, 17, 9, 4, -1], [18, 6, 17, 9, 1]];     // x, y, half length, half height, side
+// torn off armour only: the dark ribs underneath still show
+const TEARS = [[-84, 9, 13, 8, -1], [-8, 13, 11, 6, -1], [82, 6, 9, 13, -1], [-158, 4, 13, 10, -1], [22, -13, 13, 4.5, -1], [118, 3, 11, 8, -1], [150, -2, 8, 7, -1], [-70, 2, 20, 11, 1], [70, 4, 16, 12, 1], [120, 5, 13, 8, 1]], ALL = [...HOLES, ...TEARS];
 const jag = (x, y) => 1.5 * abs(fr(x * .23 + y * .11) - .5) + 1.1 * abs(fr(x * .61 - y * .37) - .5) - .6;
-const cut = (x, y, z, w) => { let m = abs(x - BREAK) - 2.6 - 3.4 * abs(fr(w * .083) - .5) - 3 * abs(fr(w * .213 + .3) - .5) * 1.6; for (const h of HOLES) { if (z * h[4] < 0) continue; const a = abs(x - h[0]) / h[2], b = abs(y - h[1]) / h[3]; m = min(m, (Math.pow(a ** 4 + b ** 4, .25) - 1) * min(h[2], h[3]) + jag(x, y)); } return m; };   // metres outside the nearest tear; the shader has the same formula
+const cut = (x, y, z, w, n = HOLES) => { let m = abs(x - BREAK) - 2.6 - 3.4 * abs(fr(w * .083) - .5) - 3 * abs(fr(w * .213 + .3) - .5) * 1.6; for (const h of n) { if (z * h[4] < 0) continue; const a = abs(x - h[0]) / h[2], b = abs(y - h[1]) / h[3]; m = min(m, (Math.pow(a ** 4 + b ** 4, .25) - 1) * min(h[2], h[3]) + jag(x, y)); } return m; };   // metres outside the nearest tear; the shader has the same formula
 const words = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#fff'; g.textBaseline = 'middle';
   g.font = '900 232px "Arial Narrow",Arial,sans-serif'; g.fillText('VESPER', 8, 112, 1008); g.font = '900 120px "Arial Narrow",Arial,sans-serif'; ['05', '06', '07', '08', '09', '2', '3', '4'].forEach((s, i) => g.fillText(s, i * 128 + 6, 272, 116));
   g.font = '800 58px "Arial Narrow",Arial,sans-serif'; [['ESCAPE PODS', 'CARGO BAY 2', 'LIFE SUPPORT'], ['REACTOR', 'BRIDGE', 'DRIVE RING']].forEach((r, j) => r.forEach((s, i) => g.fillText(s, i * 341 + 8, 372 + j * 76, 326))); g.fillRect(0, 446 + 40, 1024, 4);
   const t = new T.CanvasTexture(c); t.anisotropy = 4; return t; })();
 const uF = { value: [0, 0, 0, 0, 0, 0] }, uGo = { value: 0 }, uB = () => ({ value: 0 });       // how far each system is repaired; engines running for the launch
 const src = /* glsl */`
-uniform sampler2D uWd; uniform float uF[6]; uniform float uGo,uScanK; uniform vec4 uScan; uniform vec4 uH[5]; uniform float uHs[5];
+uniform sampler2D uWd; uniform float uF[6]; uniform float uGo,uScanK; uniform vec4 uScan; uniform vec4 uH[${ALL.length}]; uniform float uHs[${ALL.length}];
 #ifdef FIX
 in float vHot;
 #endif
 float jag(vec2 p){ return 1.5*abs(fract(p.x*.23+p.y*.11)-.5)+1.1*abs(fract(p.x*.61-p.y*.37)-.5)-.6; }
-float cut(vec3 r,float w){ float m=abs(r.x-${BREAK}.)-2.6-3.4*abs(fract(w*.083)-.5)-4.8*abs(fract(w*.213+.3)-.5);
-  for(int i=0;i<5;i++){ if(r.z*uHs[i]<0.) continue; vec2 q=abs(r.xy-uH[i].xy)/uH[i].zw; q*=q; q*=q; m=min(m,(pow(q.x+q.y,.25)-1.)*min(uH[i].z,uH[i].w)+jag(r.xy)); } return m; }
+float cut(vec3 r,float w,int n){ float m=abs(r.x-${BREAK}.)-2.6-3.4*abs(fract(w*.083)-.5)-4.8*abs(fract(w*.213+.3)-.5);
+  for(int i=0;i<n;i++){ if(r.z*uHs[i]<0.) continue; vec2 q=abs(r.xy-uH[i].xy)/uH[i].zw; q*=q; q*=q; m=min(m,(pow(q.x+q.y,.25)-1.)*min(uH[i].z,uH[i].w)+jag(r.xy)); } return m; }
 // drawn line, d metres away and w metres wide; never thinner than a pen stroke, and gone once its pattern (size g) is too small to read
 float rule(float d,float w,float g){ float f=fwidth(d)+1e-5; return (1.-smoothstep(max(w,f*uPx*.6),max(w,f*uPx*.6)+f,abs(d)))*(1.-smoothstep(.07,.22,f/g)); }
 // large armour panels: uneven rows, uneven widths, and many joints left out so it never looks like brickwork
@@ -56,7 +58,7 @@ float panels(vec2 c,out vec2 id){ float w1=c.y+1.3*sin(floor(c.x/31.)*4.1), row=
 void main(){
   vec3 n=normalize(vN), r=vR, gg=cross(dFdx(vR),dFdy(vR)); if(dot(n,cameraPosition-vW)<0.) n=-n; gg=abs(gg)/max(length(gg),1e-9);
   float k=floor(vP.x+.5), u=vP.y, v=vP.z, l=dot(n,uSun), ink=0., glow=0., tear=9.; vec3 c; vec2 q=gg.x>.7?r.zy:gg.y>.7?r.xz:r.xy; bool skin=k==0.||k==12.;
-  if(skin){ tear=cut(r,vP.w); if(tear<(k==0.?.7:-.3)) discard; q=vec2(r.x,vP.w); }
+  if(skin){ tear=cut(r,vP.w,k==0.?${ALL.length}:${HOLES.length}); if(tear<(k==0.?.7:-.3)) discard; q=vec2(r.x,vP.w); }
   float s=shadow(vW+n*.22), nz=n2(q*.21), nf=n2(q*2.3+7.), near=1.-smoothstep(40.,150.,vZ), close=1.-smoothstep(12.,40.,vZ);
   if(k==0.||k==11.){
     vec2 i1,i2; i2=vec2(0.); float g1=panels(q+floor(vId)*3.7,i1), h=h1(i1+floor(vId)), g2=h>.78?panels(q*3.4+h*90.,i2)*near:0.;
@@ -68,8 +70,8 @@ void main(){
       if(r.z<0.){ vec2 t=vec2((-66.-r.x)/62.,1.-(vP.w-28.4)/11.6); if(t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.){ float w=textureLod(uWd,vec2(t.x,1.-(1.-t.y)*.4375),max(0.,log2(fwidth(r.x)/62.*1024.))).r; c=mix(c,vec3(.29,.22,.37),smoothstep(.4,.6,w)*step(.16,nf*.5+nz*.5)); } } }
     ink=max(g1*.9,g2*.55); vec2 rv=abs(fract(q*1.6)-.5); ink=max(ink,step(length(rv),.075)*step(.18,u)*step(u,.62)*close);                                // seams, small panels, rivets
     // soot run down by the air, burnt belly, torn ends black, chipped edges, sand settled on top
-    float run=n2(vec2(q.x*.42+4.,q.y*.045))*.62+n2(vec2(q.x*1.7,q.y*.12+9.))*.38, hot=k==0.?.30*smoothstep(-60.,-190.,r.x)+.32*smoothstep(4.,-16.,r.y)+.55*smoothstep(9.,.5,tear):.06; hot+=.22*smoothstep(1.6,0.,u);
-    c=mix(c,c*vec3(.76,.69,.78),smoothstep(.78,.80,run+hot)); c=mix(c,vec3(.27,.21,.31),smoothstep(1.02,1.045,run+hot+(nf-.5)*.12)*.85);
+    float run=n2(vec2(q.x*.42+4.,q.y*.045))*.62+n2(vec2(q.x*1.7,q.y*.12+9.))*.38, hot=k==0.?.30*smoothstep(-60.,-190.,r.x)+.32*smoothstep(4.,-16.,r.y)+.62*smoothstep(15.,.5,tear)+.10:.06; hot+=.22*smoothstep(1.6,0.,u);
+    c=mix(c,c*vec3(.76,.69,.78),smoothstep(.74,.76,run+hot)); c=mix(c,vec3(.27,.21,.31),smoothstep(1.02,1.045,run+hot+(nf-.5)*.12)*.85);
     c=mix(c,v<.5?vec3(.45,.38,.50):vec3(.74,.66,.78),step(u,.10+.55*smoothstep(.55,.85,n2(q*.9+3.))*nf)*near*.9);
     float up=n.y; c=mix(c,vec3(.86,.46,.48),smoothstep(.62,.75,up*.55+nz*.45)*.85*smoothstep(.4,.6,up));
     if(tear<1.05) c=vec3(.98,.80,.62); }
@@ -104,7 +106,7 @@ void main(){
   float hz=.80*(1.-exp(-pow(vZ/950.,1.25))); o=mix(o,vec3(.70,.53,.86),hz);
   put(o,(viewMatrix*vec4(n,0.)).xyz*(1.-.5*glow),vZ,fract(vId*.618)*.8+.1,hz);
 }`;
-const extra = { uWd: { value: words }, uF, uGo, uScan, uScanK, uH: { value: HOLES.map(h => new T.Vector4(...h.slice(0, 4))) }, uHs: { value: HOLES.map(h => h[4]) } };
+const extra = { uWd: { value: words }, uF, uGo, uScan, uScanK, uH: { value: ALL.map(h => new T.Vector4(...h.slice(0, 4))) }, uHs: { value: ALL.map(h => h[4]) } };
 const M = mat(src, extra);
 // the same surface for repair pieces: each flies in from beside the hull, turning, and lands as uB passes its moment
 const LAND = .17;
@@ -150,7 +152,7 @@ const gAt = (x, y) => { const [, a, b] = at(x), q = min(1, abs(y) / (y > 0 ? a :
 function plate(K, s, g0, g1, x0, x1, { kind = SKIN, tone = 0, lift = 1.2, base = -.6, gap = .28, skew = 0, lod = 0, fine = 1, id = rnd(0, 60) } = {}) {
   const gm = (g0 + g1) / 2, X = (t, g) => lerp(x0, x1, t) + skew * (g - gm) * GIRTH, L = x1 - x0, W = (g1 - g0) * GIRTH, nu = lod ? max(1, Math.round(L / 14)) : max(2, Math.ceil(L / 5.5 * fine)), nv = lod ? max(1, Math.round(W / 8)) : max(2, Math.ceil(W / 3.4 * fine)), U0 = gap / L, V0 = gap / W, ch = lod ? 0 : .42;
   const P = (a, b, h) => { const g = lerp(g0, g1, b), x = X(a, g); return [on(x, g, s, h), nrm(x, g, s), x, g]; }, u = i => U0 + ch / L + (1 - 2 * (U0 + ch / L)) * i / nu, v = j => V0 + ch / W + (1 - 2 * (V0 + ch / W)) * j / nv;
-  const gone = q => kind === SKIN && !lod && q.every(p => cut(p[2], p[0][1], p[0][2], p[3] * GIRTH) < -1.2);
+  const gone = q => kind === SKIN && !lod && q.every(p => cut(p[2], p[0][1], p[0][2], p[3] * GIRTH, ALL) < -1.2);
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const C = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], q = C.map(([a, b]) => P(u(a), v(b), lift)); if (gone(q)) continue; K.quad(q.map(p => p[0]), C.map(([a, b], n) => [kind, lod ? 3 : min(min(a, nu - a) / nu * L, min(b, nv - b) / nv * W) + .42, tone, q[n][3] * GIRTH]), id, q.map(p => p[1])); }
   if (lod) return;
   const S = []; for (let i = 0; i < nu; i++) S.push([[u(i), v(0)], [u(i + 1), v(0)], 0, -1], [[u(i), v(nv)], [u(i + 1), v(nv)], 0, 1]); for (let j = 0; j < nv; j++) S.push([[u(0), v(j)], [u(0), v(j + 1)], -1, 0], [[u(nu), v(j)], [u(nu), v(j + 1)], 1, 0]);
@@ -159,9 +161,12 @@ function plate(K, s, g0, g1, x0, x1, { kind = SKIN, tone = 0, lift = 1.2, base =
 
 // rows of armour from the spine to the keel. Between .455 and .555 runs the open trench with windows, ribs and docking bays
 const TR = [.455, .555], ROWS = [[.012, .10, 1.0, 26], [.10, .19, 1.5, 21], [.19, .305, 1.1, 24], [.305, .455, 2.9, 19], [.555, .67, 2.3, 22], [.67, .80, 1.2, 18], [.80, .985, 1.0, 30]];
+// how likely a plate is to have been ripped off: worst either side of the break, over the old burn at the stern and along the middle
+const ruin = x => .14 + .30 * Math.exp(-(((x - BREAK) / 34) ** 2)) + .22 * Math.exp(-(((x + 60) / 42) ** 2)) + .20 * Math.exp(-(((x + 175) / 24) ** 2));
 function armour(K, a, b, chunk, lod) {
-  sd = 4242 + a; for (const s of [-1, 1]) ROWS.forEach(([g0, g1, lift, len], r) => { let x = a; while (x < b - 3) { let L = len * rnd(.65, 1.35), e = x + L; if (b - e < 9) e = b; const t = rnd(), tone = t < .80 ? 0 : t < .975 ? 1 : 2, l = lift + (t > .5 ? .35 : 0), missing = !lod && r > 0 && r < 5 && rnd() < .055, sk = e === b || x === a ? 0 : .3; chunk((x + e) / 2);
-    if (!missing || (r === 3 && s < 0 && x < -60 && x > -140)) { plate(K, s, g0, g1, x, e, { lift: l, tone: r === 3 && x < -60 && x > -140 && s < 0 ? 0 : tone, skew: sk, lod });
+  sd = 4242 + a; for (const s of [-1, 1]) ROWS.forEach(([g0, g1, lift, len], r) => { let x = a; while (x < b - 3) { let L = len * rnd(.65, 1.35), e = x + L; if (b - e < 9) e = b; const t = rnd(), tone = t < .80 ? 0 : t < .975 ? 1 : 2, l = lift + (t > .5 ? .35 : 0), missing = !lod && r < 6 && rnd() < ruin((x + e) / 2), sk = e === b || x === a ? 0 : .3; chunk((x + e) / 2);
+    if (missing && g1 < .9) { chunk((x + e) / 2); for (let X = x + 1.5; X < e - 1; X += 4.2) { const q = [0, .33, .67, 1].map(t => lerp(g0, g1, t)); K.loft(q.map(g => [on(X, g, s, -.2), on(X + .6, g, s, -.2), on(X + .6, g, s, 1.1), on(X, g, s, 1.1)]), [METAL, 0, 0, 0]); } if (rnd() < .5) { const X = lerp(x, e, rnd(.3, .7)), g = lerp(g0, g1, rnd(.2, .8)), p = on(X, g, s, .4); K.tube([p, add(p, [rnd(-2, 2), -2, s * 2.6]), add(p, [rnd(-3, 3), -rnd(5, 9), s * 2.2])], .12, [CABLE, rnd() < .5 ? 1 : 0, 0, 0], 4, 8); } }
+    if (!missing || (r === 3 && s < 0 && x < -60 && x > -140)) { plate(K, s, g0, g1, x, e, { lift: !lod && t > .72 && t < .86 && r < 6 ? l + 1.7 : l, tone: r === 3 && x < -60 && x > -140 && s < 0 ? 0 : tone, skew: sk, lod });
       if (!lod) for (let i = rnd(0, 3.2) | 0; i > 0; i--) { const w = rnd(.2, .5), c = rnd(.08, .9 - w), h = rnd(.3, .6), d = rnd(.1, .9 - h); plate(K, s, lerp(g0, g1, d), lerp(g0, g1, d + h), lerp(x, e, c), lerp(x, e, c + w), { lift: l + .38, base: l - .1, gap: .05, tone: rnd() < .7 ? tone : 1, skew: sk, fine: .7 }); } }
     x = e; } });
 }
@@ -191,12 +196,14 @@ function topside(K, chunk, lod) {
   chunk(-76); wins(-140, -14, 30.5, 3, 15.75, .62); T1(-138, -38, 36, 45, 12.5, { t: 1, dx: -3 }); wins(-128, -48, 39, 3, 11.9, .75);
   T1(-124, -66, 44, 52, 9, { sx: .86, dx: -5 }); wins(-116, -76, 46.4, 2.9, 8.7, .6);
   // command tower: leans back, with a wide bridge head and a long cracked window
+  chunk(-104); K.m = new T.Matrix4().makeTranslation(-100, 50, 0).multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(-.42, .25, -.72))).multiply(new T.Matrix4().makeTranslation(100, -51, 0));
   T1(-112, -88, 51, 65, 5.2, { sx: .62, sz: .8, dx: -4 }); chunk(-104); K.box([-103, 67.5, 0], [9, 3.2, 13], [ARM, 2, 0, 0], { top: [.8, .86, -1.5, 0] }); K.box([-93.6, 67.4, 0], [.7, 1.4, 11], [WIN, 0, 0, 0]); K.box([-103, 71.4, 0], [5, 1, 7], [ARM, 2, 1, 0]); if (!lod) K.box([-112.4, 67, 9], [1.4, 2, 3], [ARM, 2, 2, 0]);
-  // fins: one whole, swept back; its twin snapped off low
-  for (const [s, h] of [[1, 27], [-1, 9]]) { chunk(-140); K.loft([0, 1].map(t => { const y = 30 + h * t, x = -128 - h * t * .95, l = 30 - t * h * .72, z = s * (15 + h * t * .34); return [[x, y, z - .9], [x - l, y - (t ? 0 : 4), z - .9], [x - l, y - (t ? 0 : 4), z + .9], [x, y, z + .9]]; }), [ARM, 2, 0, 0]); if (!lod) K.loft([0, .9].map(t => { const y = 32 + h * t, x = -126 - h * t * .95, z = s * (15 + h * t * .34); return [[x, y, z - 1.3], [x - 3, y, z - 1.3], [x - 3, y, z + 1.3], [x, y, z + 1.3]]; }), [ARM, 2, 2, 0]); if (s < 0 && !lod) for (let i = 0; i < 7; i++) K.bar([-140 - i * 3.4, 37, -17.6], [-142 - i * 3.6, 39.5 + rnd(0, 6), -18.6 - rnd(0, 1.5)], .22, [METAL, 0, 0, 0]); }
+  K.m = null;
+  // fins: both snapped off
+  for (const [s, h] of [[1, 17], [-1, 6]]) { chunk(-140); K.loft([0, 1].map(t => { const y = 30 + h * t, x = -128 - h * t * .95, l = 30 - t * h * .72, z = s * (15 + h * t * .34); return [[x, y, z - .9], [x - l, y - (t ? 0 : 4), z - .9], [x - l, y - (t ? 0 : 4), z + .9], [x, y, z + .9]]; }), [ARM, 2, 0, 0]); if (!lod) K.loft([0, .9].map(t => { const y = 32 + h * t, x = -126 - h * t * .95, z = s * (15 + h * t * .34); return [[x, y, z - 1.3], [x - 3, y, z - 1.3], [x - 3, y, z + 1.3], [x, y, z + 1.3]]; }), [ARM, 2, 2, 0]); if (s < 0 && !lod) for (let i = 0; i < 7; i++) K.bar([-140 - i * 3.4, 37, -17.6], [-142 - i * 3.6, 39.5 + rnd(0, 6), -18.6 - rnd(0, 1.5)], .22, [METAL, 0, 0, 0]); }
   // broken masts and radiators
   const lat = (x, y, z, h, w, dx, dz) => { chunk(x); const q = (t, i) => { const a = i * PI / 2 + .78, r = w * (1 - t * .5); return [x + dx * t + cos(a) * r, y + h * t, z + dz * t + sin(a) * r]; }; for (let i = 0; i < 4; i++) K.bar(q(0, i), q(1, i), .2, [METAL, 0, 0, 0]); if (!lod) for (let j = 0; j < h / 3.2; j++) for (let i = 0; i < 4; i++) K.bar(q(j * 3.2 / h, i), q(min(1, (j + 1) * 3.2 / h), (i + 1) % 4), .11, [METAL, 0, 0, 0]); };
-  lat(-104, 71, -3, 16, 1.1, -2, 0); lat(-56, 44, 3, 12, 1.2, 5, -3); lat(-24, 37, -2, 21, 1.4, 2, 1); chunk(-24); K.tube([[-22, 58, -1], [-14, 53, -5], [-9, 44, -8]], .3, [METAL, 0, 0, 0], 5); K.tube([[-24, 52, -2], [-30, 50, -10], [-34, 37, -14]], .12, [CABLE, 0, 0, 0], 4, 10);
+  lat(-112, 52, -3, 12, 1.1, -7, 4); lat(-56, 44, 3, 12, 1.2, 5, -3); lat(-24, 37, -2, 21, 1.4, 2, 1); chunk(-24); K.tube([[-22, 58, -1], [-14, 53, -5], [-9, 44, -8]], .3, [METAL, 0, 0, 0], 5); K.tube([[-24, 52, -2], [-30, 50, -10], [-34, 37, -14]], .12, [CABLE, 0, 0, 0], 4, 10);
   if (!lod) for (let i = 0; i < 60; i++) { const x = rnd(-150, 0), z = rnd(-12, 12); if (abs(z) < 13 && x > -138 && x < -38) continue; chunk(x); K.box([x, 37.4, z], [rnd(.6, 3.4), rnd(.4, 1.6), rnd(.6, 2)], [[ARM, 2, i % 3 ? 1 : 0, 0], [DARK, 0, 0, 0], [METAL, 0, 0, 0]][i % 3]); }
   for (let i = 0; i < 9; i++) { const x = 12 + i * 8.5; chunk(x); const y = at(x)[1]; K.box([x, y + 1.6, 0], [3.4, 2.4, 6 - i * .3], [ARM, 2, i % 4 === 2 ? 1 : 0, 0], { top: [.8, .7, 0, 0] }); }          // the spine running forward to the break
 }
@@ -339,7 +346,7 @@ function shard(K, m, R, tone, ribs = 0) { K.m = m; const n = 4, id = rnd(0, 60),
   for (let i = 0; i < ribs; i++) { const a = -.6 + i * 1.2 / max(1, ribs - 1); K.bar([a * R, -.12 * R - a * a * R * .22, -R * .8], [a * R, -.12 * R - a * a * R * .22, R * (.8 + rnd(0, .3))], .04 * R, [METAL, 0, 0, 0]); } K.m = null; }
 function debris(K, solids) {
   const put = (x, z, R, tilt, tone, ribs) => { const s = rnd(0, 6.28); shard(K, new T.Matrix4().makeRotationFromEuler(E.set(tilt, s, rnd(-.25, .25), 'YXZ')).setPosition(x, height(x, z) + R * (.72 * sin(min(1.57, abs(tilt))) * .55 - .02), z), R, tone, ribs); if (R > 1.6) solids.push({ x, z, r: R * (abs(tilt) > .9 ? .45 : .7) }); };
-  for (const [x, z, R, t, c, r] of [[128, 62, 11, 1.25, 0, 5], [143, 30, 8, .9, 1, 4], [118, 22, 5, .5, 0, 3], [150, 8, 6, 1.2, 2, 3], [-70, 48, 7, 1.15, 0, 4], [-24, 47, 4, .7, 2, 3], [-98, 52, 5.5, 1.3, 1, 3], [-150, 48, 9, 1.1, 0, 4], [-214, 60, 10, 1.35, 0, 5], [-245, 150, 12, 1.2, 1, 5], [-300, 90, 8, 1.0, 0, 3], [-360, 175, 9, 1.3, 0, 4], [190, 30, 5, .8, 0, 3], [205, -10, 7, 1.2, 1, 3], [130, -40, 4.5, .9, 0, 2], [18, 58, 3, .8, 1, 2]]) put(x, z, R, t, c, r);
+  for (const [x, z, R, t, c, r] of [[128, 62, 11, 1.25, 0, 5], [143, 30, 8, .9, 1, 4], [118, 22, 5, .5, 0, 3], [150, 8, 6, 1.2, 2, 3], [-70, 48, 7, 1.15, 0, 4], [-24, 47, 4, .7, 2, 3], [-98, 52, 5.5, 1.3, 1, 3], [-150, 48, 9, 1.1, 0, 4], [-214, 60, 10, 1.35, 0, 5], [-245, 150, 12, 1.2, 1, 5], [-300, 90, 8, 1.0, 0, 3], [-360, 175, 9, 1.3, 0, 4], [190, 30, 5, .8, 0, 3], [205, -10, 7, 1.2, 1, 3], [130, -40, 4.5, .9, 0, 2], [18, 58, 3, .8, 1, 2], [-128, 58, 6, 1.25, 1, 4], [-6, 62, 4.6, 1.1, 0, 4], [84, 52, 7.5, 1.2, 0, 5], [102, 66, 5, 1.0, 1, 3], [162, 56, 9, 1.3, 0, 6], [176, 12, 6, 1.15, 1, 4], [120, -78, 7, 1.2, 0, 4], [-180, 66, 7, 1.0, 1, 4], [60, 60, 3.4, 1.0, 2, 3], [218, -60, 8, 1.25, 0, 4], [-262, 128, 7, 1.2, 2, 4]]) put(x, z, R, t, c, r);
   for (let i = 0; i < 150; i++) { const k = i % 5, [cx, cz, s] = [[-44, 55, 22], [128, 30, 34], [66, 48, 22], [-112, 62, 20], [-186, 58, 26]][k], x = cx + (rnd() + rnd() - 1) * s, z = cz + (rnd() + rnd() - 1) * s * .7; if (hypot(x - BAY.x, z - BAY.z) < 11 || solidAt(x, z)) continue; put(x, z, .25 + rnd() ** 3 * 1.9, rnd(-.5, .5), [0, 0, 1, 2, 0][i % 5], 0); }
 }
 function ladders(K, chunk) { for (const [x, y0, y1] of [[-20, -10, 9], [10, -10, 7], [-68, -10, 20], [62, -9, 14], [-92, -9, 8]]) { chunk(x); for (let y = y0; y < y1; y += .8) { const g = gAt(x, y), h = g > TR[0] && g < TR[1] ? .6 : 3.6, p = on(x, g, -1, h); K.box(p, [.45, .04, .04], [METAL, 0, 0, 0]); if (y + .8 < y1) { const g2 = gAt(x, y + .8), q = on(x, g2, -1, g2 > TR[0] && g2 < TR[1] ? .6 : 3.6); for (const s of [-.45, .45]) K.bar(add(p, [s, 0, 0]), add(q, [s, 0, 0]), .05, [HAZ, 0, 0, 0]); } } }

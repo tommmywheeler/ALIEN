@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Dune planet test world</title>
-<meta name="claude:search" content="A first-person sci-fi survival and exploration game drawn like an inked comic. Wake in an escape pod beside a crashed starship on a dune planet, fix a buggy, cross empty dunes, find old wires, lost towns and a huge dead city, build a base anywhere you like, grow food and repair the great ship to escape.">
+<meta name="claude:search" content="A first-person sci-fi survival and exploration game drawn like an inked comic. Wake in a crashed shuttle beside the wreck of a giant starship on a dune planet, fix a buggy, cross empty dunes, find old wires, lost towns and a huge dead city, build a base anywhere you like, grow food and salvage the wreck and repair your shuttle to escape.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&display=swap">
 <style>
@@ -12,7 +12,8 @@ button:hover{background:var(--soft)}button[aria-pressed=true]{background:var(--g
 h2{margin:0 0 6px;font-size:32px;line-height:1.05;font-weight:800}h3{margin:18px 0 6px;font-size:20px}p{margin:0 0 10px}ul,dl{margin:0;padding:0;list-style:none}
 .shade,#toast,#big,#mission,#compass,#gets,#bag{text-shadow:0 0 3px var(--ink),0 1px 2px var(--ink),0 0 8px var(--ink)}
 i[class^=r-]{display:inline-block;width:12px;height:12px;margin-right:7px;border:2px solid var(--ink);transform:rotate(45deg);background:var(--c)}
-.r-plate{--c:#e9e2df}.r-cable{--c:#e0703a}.r-circuit{--c:#f2c14b}.r-coolant{--c:#49d7dc}.r-core{--c:#b8f8ff}.r-seed{--c:#c9f26b}.r-alloy{--c:#b79bff}.r-fruit{--c:#ff7a2e}.r-lens{--c:#ff8fd0}
+.r-plate{--c:#e9e2df}.r-cable{--c:#e0703a}.r-circuit{--c:#f2c14b}.r-coolant{--c:#49d7dc}.r-core{--c:#b8f8ff}.r-seed{--c:#c9f26b}.r-alloy{--c:#b79bff}.r-fruit{--c:#ff7a2e}.r-lens{--c:#ff8fd0}.r-panel{--c:#f3ece4}.r-girder{--c:#8f7fb0}.r-coil{--c:#e58a3a}
+#bag .free{color:var(--cyan)}
 /* only while playing */
 #play{display:none}.playing #play{display:block}#play>*{position:fixed;pointer-events:none}
 #cross{left:50%;top:50%;width:0;height:0}#red{inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#c4122ecc 120%)}
@@ -40,6 +41,7 @@ i[class^=r-]{display:inline-block;width:12px;height:12px;margin-right:7px;border
 #eye{position:fixed;left:-15%;width:130%;top:50%;height:0;transform:translateY(-50%);border-radius:50%;box-shadow:0 0 0 300vmax #0b0512;pointer-events:none}
 #open{text-align:center;padding:0 20px;position:fixed;inset:auto 0 9vh;display:grid;justify-items:center;gap:8px;font-size:26px;pointer-events:none;text-shadow:0 0 4px var(--ink),0 0 10px var(--ink)}#open>*{opacity:0;transition:opacity .4s}#open.on>*{opacity:1}#track{width:240px;height:10px;border:2px solid var(--ink);background:#3a2a55}#bar{height:100%;width:0;background:var(--gold)}
 #mute{position:fixed;top:16px;right:16px;opacity:.9;z-index:4}#skip{position:fixed;top:70px;right:16px;opacity:.85;pointer-events:auto}
+@media(pointer:coarse){#buildbar{bottom:236px!important}}
 @media(max-width:600px){#compass{top:64px;width:92vw}#mission{max-width:58vw}#bag{top:124px}#vitals{width:150px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>

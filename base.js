@@ -9,7 +9,7 @@ import { mat } from './ink.js';
 import * as M from './basemodels.js';
 import * as H from './basehub.js';
 
-const { CELL, WALL } = M, { FOOT, GAR } = H, GROW = 240, BACK = .8, DIR = [[0, 1], [1, 0], [0, -1], [-1, 0]], TURN = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+const { CELL, WALL } = M, { FOOT, GAR } = H, GROW = 150, BACK = .8, DIR = [[0, 1], [1, 0], [0, -1], [-1, 0]], TURN = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 const MENU = [{ id: 'hub', lv: 0, ...HUB[0], name: 'Camp' }, ...BUILD];
 const FURN = { garden: 1, bench: 1 }, EDGE = { wall: 1, door: 1 }, LOOSE = { lamp: .25, crate: .8, solar: 1.2, garage: 4 }, SOLID = { garden: [1.2, .64], bench: [1.2, .58] };      // LOOSE stands on the sand by itself
 const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), byId = Object.fromEntries(MENU.map(b => [b.id, b]));
@@ -163,7 +163,7 @@ export function make(G) {
   function hook(p) {
     if (p.t === 'bench') p.off = G.use({ ...at(p, 0, .3), r: 2.3, label: () => 'use the workbench', act: () => openBench('bench') });
     if (p.t === 'garage') { const c = Math.cos(TURN[p.d]), n = Math.sin(TURN[p.d]), w = (a, b) => toWorld(p.x + a * c + b * n, p.z - a * n + b * c), [ux, uz] = w(1.4, -2.0), [x, z] = w(0, .35); p.off = G.use({ x: ux, z: uz, r: 2.6, label: () => 'use the garage', act: () => openBench('garage') }); p.bay = { x, z, y: p.y + .13, yaw: grid.a + TURN[p.d] + Math.PI }; }
-    if (p.t === 'garden') p.off = G.use({ ...at(p), r: 2.4, label: () => { if (!p.left) return G.bag.seed ? 'plant a seed' : 'needs a seed pod'; const s = stage(p); return s < 1 ? '' : `pick an ember fruit (${p.left} left)`; }, act() { if (!p.left) { if (!G.spend({ seed: 1 })) return G.toast('You need a seed pod. Look for ' + RES.seed.from); p.g = 0; p.left = 2 + (Math.random() < .6 ? 1 : 0); G.snd.noise(.25, 700, 200, .2); G.toast(`Planted. Fruit in about ${Math.max(1, Math.round(GROW / 60 / (1 + .35 * suns())))} minutes`); G.save(); return; } if (stage(p) < 1) return; p.left--; p.pop = 1; G.add('fruit'); G.snd.tone(520, .1, .09, 'sine', 900); G.snd.noise(.12, 1800, 600, .12); const q = at(p); G.fx(q.x, p.y + 1.1, q.z, 4, .1, 1.2); if (!p.left) { G.add('seed'); G.toast('The plant left a seed. Plant it to grow more'); } } });
+    if (p.t === 'garden') p.off = G.use({ ...at(p), r: 2.4, label: () => { if (!p.left) return G.bag.seed ? 'plant a seed' : 'needs a seed pod'; const s = stage(p); return s < 1 ? '' : `pick an ember fruit (${p.left} left)`; }, act() { if (!p.left) { if (!G.spend({ seed: 1 })) return G.toast('You need a seed pod. Look for ' + RES.seed.from); p.g = 0; p.left = 3 + (Math.random() < .5 ? 1 : 0); G.snd.noise(.25, 700, 200, .2); G.toast(`Planted. Fruit in about ${Math.max(1, Math.round(GROW / 60 / (1 + .35 * suns())))} minutes`); G.save(); return; } if (stage(p) < 1) return; p.left--; p.pop = 1; G.add('fruit'); G.snd.tone(520, .1, .09, 'sine', 900); G.snd.noise(.12, 1800, 600, .12); const q = at(p); G.fx(q.x, p.y + 1.1, q.z, 4, .1, 1.2); if (!p.left) { G.add('seed'); G.toast('The plant left a seed. Plant it to grow more'); } } });
   }
   const listed = () => { doors = [...pieces.filter(p => p.t === 'door'), ...(hub?.doors || [])]; beds = pieces.filter(p => p.t === 'garden'); G.garage = pieces.find(p => p.t === 'garage')?.bay || null; };
 

@@ -191,7 +191,7 @@ const KINDS = {
     em.ring([-1.3, 5.3, 0], .36, .06, [0, 0, 0], GOLD, 26, 5.2); em.ball([-1.3, 5.3, 0], .19, GLOW, 14, 10, { w: AMBER }); em.tube([[-1.32, 5.02, 0], [-1.3, 5.2, 0]], .08, DARK, { n: 2 });
     arm.tube([[1.15, 2.35, .25], [1.55, 1.7, .4], [2.05, .95, .5], [2.05, .1, .6]], t => .20 - .07 * t, SHELL, { seg: 9, n: 13 }); arm.tube([[1.35, 2.3, .28], [1.78, 1.65, .4], [2.26, .9, .5]], .04, GOLD, { seg: 5 }); arm.ring([2.05, .0, .62], .34, .055, [0, .3, 0], GOLD, 20, 3.6); for (let i = 0; i < 4; i++) arm.tube([[1.15, 2.33, .25], [1.0 + rnd(-.1, .1), 2.62 + rnd(0, .1), .2 + rnd(-.1, .1)]], t => .05 * (1.1 - t), DARK, { seg: 4, n: 2 });
     cb.loom([.9, 3.74, .05], [1.16, 2.5, .25], .1, 5, .07); cb.cable([-.35, 3.5, .2], [.5, 1.0, .5], .75, .045); cb.cable([-1.0, 3.55, .1], [-.95, .55, .5], .55, .04, { wild: .15 }); cb.torn([.7, 3.6, .15], [.3, .1, .6], 1.7, .04); cb.loom([.35, 1.0, .35], [1.3, .02, 1.2], .15, 3, .08, .04);
-    return [F, ['Induction coil', 'core', coil], ['Emitter head', 'circuit', em], ['Snapped arm', 'plate', arm], ['Hanging cables', 'cable', cb], 1.25];
+    return [F, ['Induction coil', 'coil', coil], ['Emitter head', 'circuit', em], ['Snapped arm', 'plate', arm], ['Hanging cables', 'cable', cb], 1.25];
   },
   'memory monolith'() { // tall rounded slab with its doors hanging open and its boards sliding out
     const F = new Kit(), dr = new Kit(), bd = new Kit(), cb = new Kit(), mc = new Kit(), H = 3.5;
@@ -248,7 +248,7 @@ const KINDS = {
     const arch = (u, v) => { const z = lerp(-.95, 1.35, v), a = lerp(.45, PI - .45, u), w = Math.pow(S(PI * lerp(.18, .88, v)), .6); return V(C(a) * 1.0 * w, .78 + S(a) * .86 * w, z); }; ca.plate(moved(arch, M4(.5, .16, -.25, .08, .12, -.42)), 9, 6, .045, { k: LENS, uv: [2, 2] }); for (const v of [0, .5, 1]) ca.tube([0, .2, .4, .6, .8, 1].map(u => arch(u, v).applyMatrix4(M4(.5, .19, -.25, .08, .12, -.42))), .035, GOLD, { seg: 4, n: 8 });
     th.cyl([0, .66, -2.42], .40, .30, .3, DARK, [PI / 2, 0, 0], 16); th.ring([0, .66, -2.58], .38, .07, [0, 0, 0], GOLD, 20); th.ball([0, .66, -2.5], [.26, .26, .16], GLOW, 14, 8, { w: CYAN }); for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI; th.box([C(a) * .3, .66 + S(a) * .3, -2.62], .05, .26, .12, DARK, [0, 0, a], .012); }
     no.ball([0, .72, 2.5], [.2, .13, .22], GLOW, 12, 8, { w: AMBER }); no.ring([0, .72, 2.52], .2, .03, [.3, 0, 0], GOLD, 16); no.box([0, .92, 2.1], .5, .1, .4, BOARD, [.35, 0, 0], .02); F.loom([.3, .8, .9], [1.3, .3, 1.7], .1, 3, .08, .03); F.torn([-.5, .9, .9], [-.8, .4, .3], 1.2, .035);
-    return [F, ['Canopy', 'plate', ca], ['Thruster', 'core', th], ['Nose sensor', 'circuit', no], 1.75];
+    return [F, ['Canopy', 'plate', ca], ['Thruster', 'coil', th], ['Nose sensor', 'circuit', no], 1.75];
   },
   'street screen'() { // tall curved sign, face cracked and hanging off its hinge
     const F = new Kit(), fc = new Kit(), cb = new Kit(), slab = (x0, x1, y0, y1, z) => (u, v) => { const x = lerp(x0, x1, u); return V(x, lerp(y0, y1, v), z - x * x * .16); };
@@ -366,12 +366,12 @@ const live = new WeakMap(), up = V(0, 1, 0), nrm = V(), qa = new T.Quaternion();
 const TABLE = {
   'power core': [1.9, [['Cracked power cell', 'core'], ['Shell plate', 'plate'], ['Coolant coil', 'coolant'], ['Cell wiring', 'cable']]],
   'dead walker': [1.9, [['Dead eye', 'circuit'], ['Back carapace', 'plate'], ['Walker heart', 'core'], ['Nerve cables', 'cable']]],
-  'coil pylon': [1.25, [['Induction coil', 'core'], ['Emitter head', 'circuit'], ['Snapped arm', 'plate'], ['Hanging cables', 'cable']]],
+  'coil pylon': [1.25, [['Induction coil', 'coil'], ['Emitter head', 'circuit'], ['Snapped arm', 'plate'], ['Hanging cables', 'cable']]],
   'memory monolith': [1.6, [['Door panel', 'plate'], ['Memory boards', 'circuit'], ['Memory core', 'core'], ['Spilled wiring', 'cable']]],
   'dew condenser': [1.9, [['Coolant pod', 'coolant'], ['Small coolant pod', 'coolant'], ['Vent cowl', 'plate'], ['Hoses', 'cable']]],
   'relay dish': [1.8, [['Dish petals', 'plate'], ['Feed horn', 'circuit'], ['Drive cell', 'core'], ['Signal cables', 'cable']]],
   'data rack': [1.05, [['Logic blades', 'circuit'], ['Power brick', 'core']]],
-  'sand skiff': [1.75, [['Canopy', 'plate'], ['Thruster', 'core'], ['Nose sensor', 'circuit']]],
+  'sand skiff': [1.75, [['Canopy', 'plate'], ['Thruster', 'coil'], ['Nose sensor', 'circuit']]],
   'street screen': [0.95, [['Screen face', 'circuit'], ['Loose wiring', 'cable']]],
   'light projector': [1.6, [['Great lens', 'lens'], ['Heart lens', 'lens'], ['Alloy hood', 'alloy'], ['Aiming brain', 'circuit']]],
   'gyro engine': [2, [['Gold gimbal', 'alloy'], ['Inner gimbal', 'alloy'], ['Spin core', 'core'], ['Damper fluid', 'coolant']]],

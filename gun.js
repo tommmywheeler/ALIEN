@@ -9,7 +9,7 @@ const MODES = [                               // heat is per shot; spread in rad
   { id: 'lance',   name: 'Lance',   rate: .45,  dmg: 90, low: 25, heat: .46, range: 260, spread: [.003, 0], bloom: 0, kick: 1.15, back: 2.4, tint: [1., .80, .32] },
   { id: 'scatter', name: 'Scatter', rate: .72,  dmg: 9,  heat: .19, range: 26, full: 11, pellets: 8, spread: [.060, .042], bloom: .012, kick: .82, back: 1.9, tint: [1., .52, .22] },
 ];
-const NEED = { scatter: 5, lance: 12 }, SPREAD_WALK = .010, COOL = .40, COOL_WAIT = .45, VENT = 2, EARLY = 1.35, ZONE = [.44, .62];
+const NEED = { scatter: 0, lance: 0 }, SPREAD_WALK = .010, COOL = .40, COOL_WAIT = .45, VENT = 2, EARLY = 1.35, ZONE = [.44, .62];
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, near = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt)), R = Math.random;
 
 /* ---------- where bullets stop: every solid triangle in the world, sorted into squares on the ground ---------- */
@@ -105,7 +105,7 @@ function makeHud(G, pick, vent) {
 }
 
 export function make(G) {
-  const { me, cam, snd } = G, vm = viewmodel(cam), walls = makeWalls(G), air = makeSparks(G); vm.root.visible = false; const place = vm.root.updateMatrixWorld; vm.root.updateMatrixWorld = function (f) { if (this.visible && !shown()) this.visible = false; place.call(this, f); };   // the opening and the field guide do not call update()
+  const { me, cam, snd } = G, vm = viewmodel(cam), walls = makeWalls(G), air = makeSparks(G); G.gunfx = { walls, air, step: 0 }; vm.root.visible = false; const place = vm.root.updateMatrixWorld; vm.root.updateMatrixWorld = function (f) { if (this.visible && !shown()) this.visible = false; place.call(this, f); };   // the opening and the field guide do not call update()
   let mode = 0, heat = 0, idle = 9, wait = 0, click = 0, charge = 0, hum = 0, bloom = 0, vent = null, boost = 0, first = true, ready = -1, swap = 1, next = 0, scan = 0, flash = 0, kicked = false, on = false, flip = 1, steam = 0;
   const p = { ads: 0, low: 1, run: 0, vent: 0, open: 0, walk: 0, land: 0 }, spring = (w, z) => ({ x: 0, v: 0, step(dt) { this.v += (-w * w * this.x - 2 * z * w * this.v) * dt; this.x += this.v * dt; } });
   const S = { kick: spring(15, .85), back: spring(23, .62), up: spring(17, .6), side: spring(15, .5), roll: spring(14, .5), slide: spring(34, .7), dip: spring(13, .55), lx: spring(11, .75), ly: spring(11, .75), yaw: spring(13, .8) }, springs = Object.values(S); let yaw0 = me.yaw, pit0 = me.pit, vy0 = 0, g0 = true, air0 = 0, asp = 0, seat = [0, 0, 0];
@@ -116,7 +116,7 @@ export function make(G) {
   const ventNow = () => { if (!on) return; if (vent) { if (vent.tried || vent.good) return; const k = vent.t / vent.dur; if (k >= vent.zone[0] && k <= vent.zone[1]) { vent.good = true; vent.t = vent.dur - .22; heat = 0; boost = 4; snd.tone(660, .16, .11, 'triangle', 990); snd.tone(1320, .35, .07, 'sine', 1320, .06); snd.noise(.3, 5000, 1800, .2, 'highpass', 1, .004); } else { vent.tried = true; vent.dur += .5; snd.tone(170, .22, .12, 'sawtooth', 90); } return; } if (heat > .08) startVent(false); };
   const startVent = forced => { charge = 0; vent = { t: 0, dur: forced ? VENT : EARLY, forced, tried: false, good: false, zone: ZONE, from: heat }; steam = 0; if (forced) { snd.tone(880, .12, .10, 'square', 860); snd.tone(620, .3, .10, 'square', 300, .1); } snd.noise(forced ? 1.5 : .9, 6500, 1500, .30, 'highpass', .8, .02); snd.noise(.10, 1800, 500, .3, 'bandpass', 2, .003); snd.tone(120, .12, .16, 'triangle', 70); };
   const hud = makeHud(G, pick, ventNow);
-  G.on('click', () => click = .16); G.on('key', c => { if (c === 'KeyH') { G.gunOut = !G.gunOut; if (G.gunOut) first = true; return; } if (!on) return; if (c === 'KeyR') ventNow(); const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(c); if (i >= 0) pick(i); });
+  G.on('click', () => { if (!G.gunOut && G.mode === 'play' && !G.mount && !G.burden && !G.dead) { G.gunOut = first = true; return; } click = .16; }); G.on('key', c => { if (c === 'KeyH') { G.gunOut = !G.gunOut; if (G.gunOut) first = true; return; } if (!on) return; if (c === 'KeyR') ventNow(); const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(c); if (i >= 0) pick(i); });
   G.on('wheel', s => { if (!on) return; for (let i = 1; i < 3; i++) { const j = (mode + s * i + 6) % 3; if (has(j)) return pick(j); } }); for (const n of ['respawn', 'die']) G.on(n, () => { heat = 0; vent = null; charge = 0; });
 
   /* ---- firing ---- */
@@ -125,7 +125,7 @@ export function make(G) {
   const tell = r => { if (r === 2) { hud.hit('weak'); snd.tone(1180, .10, .13, 'triangle', 1560); snd.tone(1770, .14, .05, 'sine'); } else if (r === 1) { hud.hit('hit'); snd.tone(620, .05, .09, 'triangle', 480); } };
   const aim = (sx, sy) => { d.set(0, 0, -1).applyQuaternion(cam.quaternion); if (sx || sy) d.addScaledVector(rt.set(1, 0, 0).applyQuaternion(cam.quaternion), sx).addScaledVector(up.set(0, 1, 0).applyQuaternion(cam.quaternion), sy).normalize(); return d; };
   const find = max => { let h = G.ray(o, d, max); if (h || !G.TOUCH) return h; const keep = e.copy(d).clone(); for (const [x, y] of [[.022, 0], [-.022, 0], [0, .022], [0, -.022], [.045, 0], [-.045, 0]]) { aim(x, y); if (h = G.ray(o, d, max)) return h; } d.copy(keep); return null; };   // thumbs get a little help
-  const shot = c => {
+  const shot = c => { G.emit('shot', 60);
     const m = MODES[mode], ads = p.ads, wide = mix(m.spread[0], m.spread[1], ads) + (SPREAD_WALK * p.walk * (mode === 1 ? .4 : 1) + bloom) * (1 - ads * .8), pow = mode === 1 ? mix(.35, 1, c) : 1; o.copy(cam.position); vm.world(vm.MUZZLE, muz); let best = 0;
     if (mode === 0) { const a = R() * 6.283, r = Math.sqrt(R()) * wide; aim(Math.cos(a) * r, Math.sin(a) * r); const w = walls.ray(o, d, m.range), t = w.t, kind = w.kind; nn.copy(w.n); const h = find(t); if (h) { best = land(h, m.dmg, 0, 0); air.bolt(muz, h.point, m.tint, .016); } else { aim(Math.cos(a) * r, Math.sin(a) * r); e.copy(o).addScaledVector(d, t); if (kind) air.world(kind, e, nn, m.tint, 0); air.bolt(muz, e, m.tint, .016); } }
     else if (mode === 2) { const sum = new Map(); for (let i = 0; i < m.pellets; i++) { const a = i * 2.4 + R() * .7, r = (i ? .35 + .65 * Math.sqrt(i / (m.pellets - 1)) : .1) * wide; aim(Math.cos(a) * r, Math.sin(a) * r); const w = walls.ray(o, d, m.range), t = w.t, kind = w.kind; nn.copy(w.n); const h = G.ray(o, d, t); if (h) { const f = 1 - .85 * ss(m.full, m.range, h.t); best = Math.max(best, land(h, m.dmg * f, 0, 0)); sum.set(h.b, (sum.get(h.b) || 0) + f); air.bolt(muz, h.point, m.tint, .013); } else { e.copy(o).addScaledVector(d, t); if (kind) air.world(kind, e, nn, m.tint, 0); air.bolt(muz, e, m.tint, .013); } } for (const [b, n] of sum) if (!b.dead) pushed(b, n * 2.6); }
