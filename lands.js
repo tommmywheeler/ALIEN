@@ -15,6 +15,7 @@ void main(){
   vec3 n=normalize(gl_FrontFacing?vN:-vN); float k=floor(vP.x+.5), sd=fract(vId*7.13), l=dot(n,uSun), s=shadow(vW+n*.25), hz=k==7.?.86*(1.-exp(-pow(vZ/1750.,1.35))):.95*(1.-exp(-pow(vZ/980.,1.35))), f=1.-smoothstep(40.,320.,vZ);
   float nz=n3(vR*.16+sd*3.), nf=n3(vR*1.3+5.), t=l*s+(nz-.5)*.24; vec3 c,lo,hi=vec3(1.,.74,.44); float ink=0.;
   if(k==4.){ float p=.75+.25*sin(uTime*1.7+vR.y*.6+vR.x*.4); put(mix(mix(vec3(.20,.62,.80),vec3(.72,1.,.96),p),skyAt(vW),hz*.6),vec3(0.),vZ,-1.,hz); return; }
+  if(k==8.){ put(vec3(.075,.045,.14),(viewMatrix*vec4(n,0.)).xyz,vZ,.93,hz); return; }      // the black inside a hole
   if(k==0.){ float y=vW.y*.30+nz*1.5+n2(vW.xz*.02)*1.2, r=floor(y), b=h1(vec2(r,4.)), b2=fract(y); c=mix(vec3(.64,.285,.40),vec3(.80,.40,.45),b); c=mix(c,vec3(.93,.60,.50),step(.82,b)*.8); c=mix(c,vec3(.52,.24,.40),step(b,.16)*.8); lo=mix(vec3(.285,.15,.34),vec3(.38,.20,.40),b);
     ink=(1.-smoothstep(.02,.03+fwidth(y),b2))*.6*step(.3,nf)+pen(vW.y*1.7+nz*3.4,.15*smoothstep(.3,.62,nf),9.)*(.22+.38*f)*step(n.y,.8); }
   else if(k==1.){ c=mix(vec3(.80,.62,.66),vec3(.95,.82,.74),smoothstep(.35,.6,nf*.5+nz*.5)); lo=vec3(.43,.29,.48); hi=vec3(1.,.92,.76); ink=pen(vR.z*.9+vR.x*.5+nf*1.4,.12*smoothstep(.45,.7,nz),9.)*.6; }

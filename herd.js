@@ -85,8 +85,8 @@ class Burrower extends Animal {
   dust(G, n = 14) { G.fx(this.pos.x, this.pos.y + .1, this.pos.z, n, .5, 2.6); this.say(G, (q, v) => q.noise(.25, 700, 200, .22 * v)); }
   dive(G) { this.go('dive'); this.pace = 0; this.dust(G); }
   // come up somewhere else, d metres from the hive
-  surface(G, x, z) { if (!this.shutAt(G, x, z)) { this.pos.x = x; this.pos.z = z; this.pos.y = G.ground(x, z, G.landY(x, z) + 1.5); } this.go('rise'); this.dust(G, 20); }
-  shutAt(G, x, z) { const y = G.ground(x, z, G.landY(x, z) + 1.5); return G.blocks.some(f => f(x, z, y)); }
+  surface(G, x, z) { if (this.pos.y < -200) { this.go('rise'); return; } if (!this.shutAt(G, x, z)) { this.pos.x = x; this.pos.z = z; this.pos.y = G.ground(x, z, G.landY(x, z) + 1.5); } this.go('rise'); this.dust(G, 20); }
+  shutAt(G, x, z) { if (this.pos.y < -200) return false; const y = G.ground(x, z, G.landY(x, z) + 1.5); return G.blocks.some(f => f(x, z, y)); }
   hit(n, G, w) { return this.state === 'under' ? false : super.hit(n, G, w); }
 }
 export class Tumbler extends Burrower {

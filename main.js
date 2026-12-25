@@ -10,7 +10,7 @@ import { WORLD_R, PLACES, pitDepth } from './sites.js';
 import * as Hud from './hud.js'; import * as Loot from './loot.js'; import * as Wild from './wild.js'; import * as Buggy from './buggy.js';
 import { makePad } from './pad.js';
 import { mothership, isTorn } from './mothership.js';
-import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Night from './night.js'; import * as Range from './mountains.js'; import * as Ranch from './ranch.js'; import * as Workshop from './workshop.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
+import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Night from './night.js'; import * as Range from './mountains.js'; import * as Under from './under.js'; import * as Ranch from './ranch.js'; import * as Workshop from './workshop.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
 
 const $ = i => document.getElementById(i), cv = $('view'), R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
 R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false;
@@ -45,7 +45,7 @@ const G = makeGame({ T, scene, cam, me, keys, joy, solids, height, fx, snd: { no
 const hud = Hud.make(G, { replay: () => startOpening() });
 const great = G.great = mothership(G); G.grounds.push(great.ground); G.blocks.push((x, z, y) => !G.touch?.on(x, z, y) && great.blocks(x, z, y));
 G.solidRoots = [old, ...great.solid, craft.body, craft.lost, wrecks];
-const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Ranch, Fauna, Turret, Tank, Repair, Relics, Travel, Lands, Range, Workshop, Night].map(M => M.make(G));
+const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Ranch, Fauna, Turret, Tank, Repair, Relics, Travel, Lands, Range, Workshop, Under, Night].map(M => M.make(G));
 
 // everything solid collides as the very shape you see: the wreck, the shuttle, towns, machines, the tank, heaps and camp roofs
 const soft = o => { for (let q = o; q; q = q.parent) { if (great.solid.includes(q)) return isTorn; if (q === old) return softKinds(o); } return null; };
@@ -105,7 +105,7 @@ function walk(dt) {
   if (climb) return hoist(dt); const heavy = G.perks.haul ? 0 : G.burden, space = !!keys.Space, tap = space && !tapped; tapped = space;
   let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy[0] + G.pad.x, z = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy[1] + G.pad.y; const l = Math.hypot(x, z), sp = (heavy ? 5 * heavy * (keys.ShiftLeft || keys.ShiftRight ? 1.35 : 1) : keys.ShiftLeft || keys.ShiftRight ? 10.5 : 5) * (G.input.aim ? .55 : 1) * (G.perks.stride ? 1.22 : 1); if (l > 1) { x /= l; z /= l; }
   const c = Math.cos(me.yaw), s = Math.sin(me.yaw), k = 1 - Math.exp(-dt * (me.g ? 11 : 2.5)); me.v.x += ((x * c + z * s) * sp - me.v.x) * k; me.v.z += ((z * c - x * s) * sp - me.v.z) * k; me.v.y -= 15 * dt; if (jets) thrust(tap, space, dt); const ox = me.p.x, oy = me.p.y, oz = me.p.z; me.p.addScaledVector(me.v, dt);
-  for (const o of solidsNear(me.p.x, me.p.z)) { if (o.w && G.touch.on(o.x, o.z)) continue; if (o.top !== undefined && me.p.y > o.top - .5) continue; const dx = me.p.x - o.x, dz = me.p.z - o.z, r = o.r + .4, d = Math.hypot(dx, dz); if (d < r && d > .001) { me.p.x = o.x + dx / d * r; me.p.z = o.z + dz / d * r; } }
+  if (me.p.y > -200) for (const o of solidsNear(me.p.x, me.p.z)) { if (o.w && G.touch.on(o.x, o.z)) continue; if (o.top !== undefined && me.p.y > o.top - .5) continue; const dx = me.p.x - o.x, dz = me.p.z - o.z, r = o.r + .4, d = Math.hypot(dx, dz); if (d < r && d > .001) { me.p.x = o.x + dx / d * r; me.p.z = o.z + dz / d * r; } }
   const okAt = (a, b, y) => craft.free(a, b, y) && !G.blocks.some(f => f(a, b, y)), ok = (a, b) => okAt(a, b, me.p.y);
   if (me.v.y > 0 && !okAt(ox, oz, me.p.y) && okAt(ox, oz, oy)) { me.p.y = oy; me.v.y = 0; }          // bumped your head
   if (!ok(me.p.x, me.p.z)) {
