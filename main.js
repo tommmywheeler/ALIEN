@@ -10,7 +10,7 @@ import { WORLD_R, PLACES, pitDepth } from './sites.js';
 import * as Hud from './hud.js'; import * as Loot from './loot.js'; import * as Wild from './wild.js'; import * as Buggy from './buggy.js';
 import { makePad } from './pad.js';
 import { mothership, isTorn } from './mothership.js';
-import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Night from './night.js'; import * as Range from './mountains.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
+import * as Gun from './gun.js'; import * as Base from './base.js'; import * as Repair from './repair.js'; import * as Relics from './relics.js'; import * as Fauna from './fauna.js'; import * as Turret from './turret.js'; import * as Tank from './watertank.js'; import * as Travel from './travel.js'; import * as Lands from './lands.js'; import * as Night from './night.js'; import * as Range from './mountains.js'; import * as Workshop from './workshop.js'; import * as Carry from './carry.js'; import * as Salvage from './salvage.js'; import { makeTouch } from './touchable.js';
 
 const $ = i => document.getElementById(i), cv = $('view'), R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
 R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false;
@@ -45,7 +45,7 @@ const G = makeGame({ T, scene, cam, me, keys, joy, solids, height, fx, snd: { no
 const hud = Hud.make(G, { replay: () => startOpening() });
 const great = G.great = mothership(G); G.grounds.push(great.ground); G.blocks.push((x, z, y) => !G.touch?.on(x, z, y) && great.blocks(x, z, y));
 G.solidRoots = [old, ...great.solid, craft.body, craft.lost, wrecks];
-const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Fauna, Turret, Tank, Repair, Relics, Travel, Lands, Range, Night].map(M => M.make(G));
+const mods = [Loot, Gun, Wild, Base, Buggy, Carry, Salvage, Fauna, Turret, Tank, Repair, Relics, Travel, Lands, Range, Workshop, Night].map(M => M.make(G));
 
 // everything solid collides as the very shape you see: the wreck, the shuttle, towns, machines, the tank, heaps and camp roofs
 const soft = o => { for (let q = o; q; q = q.parent) { if (great.solid.includes(q)) return isTorn; if (q === old) return softKinds(o); } return null; };
@@ -115,7 +115,7 @@ function walk(dt) {
     else { let best = null; for (const r of [.3, .6, 1, 1.6, 2.4]) { for (let i = 0; i < 12 && !best; i++) { const a = ox + Math.cos(i * .5236) * r, b = oz + Math.sin(i * .5236) * r; if (ok(a, b)) best = [a, b]; } if (best) break; } if (best) { me.p.x = ox + (best[0] - ox) * Math.min(1, dt * 9); me.p.z = oz + (best[1] - oz) * Math.min(1, dt * 9); } }      // never stay stuck inside something
   }
   const d = Math.hypot(me.p.x, me.p.z); if (d > WORLD_R) { me.p.x *= WORLD_R / d; me.p.z *= WORLD_R / d; }
-  const g = G.ground(me.p.x, me.p.z, me.p.y); if (me.p.y <= g || (me.g && me.p.y < g + .35 && me.v.y <= 0)) { me.p.y = g; me.v.y = 0; me.g = true; } else me.g = false; if (me.g) { if (jets === 2 && space) floated = true; jets = G.perks.jets ? 1 : 0; } if (!space) floated = false; if (me.g && keys.Space && !floated) { me.v.y = 6.6; me.g = false; }
+  const g = G.ground(me.p.x, me.p.z, me.p.y); if (me.p.y <= g || (me.g && me.p.y < g + .35 && me.v.y <= 0)) { me.p.y = g; me.v.y = 0; me.g = true; } else me.g = false; if (me.g) { if (jets === 2 && space) floated = true; jets = G.perks.jets ? 1 : 0; } if (!space) floated = false; if (me.g && keys.Space && !floated) { me.v.y = 6.6 * [1, 1.225, 1.414][G.up.spring || 0]; me.g = false; }
   if (me.g) me.bob += Math.hypot(me.v.x, me.v.z) * dt * 1.5;
 }
 // a second tap in the air fires the jets; keep holding and they let you down slowly

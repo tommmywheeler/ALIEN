@@ -33,18 +33,19 @@ export const BUILD = [                        // everything you can build, in me
   { id: 'garden', name: 'Grow bed',   needs: { plate: 2 },             info: 'Plant a seed pod in it to grow ember fruit.' },
   { id: 'water',  name: 'Water tap',  needs: { plate: 3 },             info: 'Clean water, straight out of the air.' },
   { id: 'table',  name: 'Table',      needs: { plate: 2 },             info: 'Somewhere to sit down.' },
-  { id: 'bench',  name: 'Workbench',  needs: { plate: 4 },             info: 'Upgrade your suit and gun.' },
+  { id: 'bench',  name: 'Workbench',  needs: { plate: 4 },             info: 'Upgrade your suit and tools.' },
   { id: 'lamp',   name: 'Lamp',       needs: { plate: 1 },             info: 'Light you can see from far away.' },
   { id: 'crate',  name: 'Crates',     needs: { plate: 1 },             info: 'Makes the place feel lived in.' },
   { id: 'solar',  name: 'Sun panel',  needs: { plate: 2 },             info: 'Each one makes grow beds grow faster.' },
+  { id: 'gunbench', name: 'Gun bench', needs: { plate: 6 },            info: 'Make handguns, shotguns and snipers.' },
   { id: 'garage', name: 'Garage',     needs: { plate: 8 },             info: 'Upgrade the buggy, and call it home.' },
 ];
-export const UPGRADES = [                     // at: bench or garage
+export const UPGRADES = [                     // at: bench, guns or garage
   { id: 'suit',   at: 'bench',  name: 'Suit seals',     max: 3, needs: { plate: 3, cable: 1 },     info: '+25 health' },
   { id: 'tank',   at: 'bench',  name: 'Water tank',     max: 3, needs: { coolant: 1, plate: 2 },   info: 'Water lasts longer' },
   { id: 'scan',   at: 'bench',  name: 'Long scanner',   max: 3, needs: { circuit: 2, cable: 1 },   info: 'Your scan reaches further' },
-  { id: 'damage', at: 'bench',  name: 'Hotter gun',     max: 3, needs: { circuit: 2, coolant: 1 }, info: '+30% damage' },
-  { id: 'cool',   at: 'bench',  name: 'Gun cooling',    max: 2, needs: { coolant: 2, cable: 1 },   info: 'The gun heats up more slowly' },
+  { id: 'damage', at: 'guns',   name: 'Hotter gun',     max: 3, needs: { circuit: 2, coolant: 1 }, info: '+30% damage' },
+  { id: 'cool',   at: 'guns',   name: 'Gun cooling',    max: 2, needs: { coolant: 2, cable: 1 },   info: 'The gun heats up more slowly' },
   { id: 'motor',  at: 'garage', name: 'Bigger motors',  max: 3, needs: { circuit: 2, cable: 2 },   info: 'The buggy goes faster' },
   { id: 'tyres',  at: 'garage', name: 'Dune tyres',     max: 2, needs: { plate: 4, coolant: 1 },   info: 'More grip, better climbing' },
   { id: 'boost',  at: 'garage', name: 'Booster',        max: 1, needs: { coil: 1, coolant: 1 },    info: 'Hold Shift for a burst of speed' },
